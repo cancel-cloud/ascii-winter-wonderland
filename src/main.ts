@@ -1,0 +1,271 @@
+import './style.css';
+
+type RGB = [number, number, number];
+type Cell = { c: string; color: string };
+type Cabin = { x: number; y: number; w: number; h: number; chimney: number; windows: [number, number][] };
+type Settings = { density: number; brightness: number; motion: number; snow: number; clock: string; seed: string; seasonal: boolean; shift: boolean };
+const defaults: Settings = { density: 340, brightness: 100, motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, snow: 1, clock: 'local', seed: 'silent-valley', seasonal: true, shift: true };
+let settings = { ...defaults };
+try { const saved = JSON.parse(localStorage.getItem('winter-valley') || '{}'); for (const k of Object.keys(defaults) as (keyof Settings)[]) { if(typeof saved[k] === typeof defaults[k]) Object.assign(settings,{[k]:saved[k]}); } } catch { /* Private browsing works without persistence. */ }
+settings.density = [240,340,440].includes(settings.density) ? settings.density : 340;
+settings.brightness = Math.min(120,Math.max(25,settings.brightness));
+settings.motion = [0,0.5,1].includes(settings.motion) ? settings.motion : 1;
+settings.snow = [0,0.5,1,1.8].includes(settings.snow) ? settings.snow : 1;
+if(settings.clock !== 'local' && (!Number.isFinite(+settings.clock) || +settings.clock<0 || +settings.clock>24)) settings.clock='local';
+const canvas = document.querySelector<HTMLCanvasElement>('#world')!;
+const ctx = canvas.getContext('2d', { alpha: false })!;
+const base = document.createElement('canvas');
+const bctx = base.getContext('2d')!;
+const dialog = document.querySelector<HTMLDialogElement>('#settings')!;
+let cols=340, rows=115, cw=1, ch=1, font=1, grid: (Cell|undefined)[] = [], skyline: number[] = [], cabins: Cabin[] = [];
+let rng: ()=>number, sim=0, last=0, lastDraw=0, paletteMinute='', paused=false, dirty=true;
+let width=1920, height=1080;
+function random(seed: string) { let a=2166136261; for(const c of seed) a=Math.imul(a^c.charCodeAt(0),16777619); return ()=>{ a+=0x6D2B79F5; let t=Math.imul(a^a>>>15,1|a); t^=t+Math.imul(t^t>>>7,61|t); return ((t^t>>>14)>>>0)/4294967296; }; }
+const hash=(x:number,y:number)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5453; return v-Math.floor(v); };
+const mix=(a:RGB,b:RGB,t:number):RGB=>a.map((v,i)=>Math.round(v+(b[i]-v)*Math.min(1,Math.max(0,t)))) as RGB;
+const rgb=(c:RGB)=>`rgb(${c.join(',')})`;
+const blend=(a:RGB,b:RGB,t:number)=>rgb(mix(a,b,t));
+const smooth=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t);};
+const pick=(s:string)=>s[Math.floor(rng()*s.length)];
+let pal: {sky:RGB; horizon:RGB; snow:RGB; shade:RGB; far:RGB; rock:RGB; pine:RGB; water:RGB; day:number; dusk:number};
+const frames: {h:number;sky:RGB;horizon:RGB;snow:RGB;shade:RGB;far:RGB;rock:RGB;pine:RGB;water:RGB}[] = [
+{h:0,sky:[8,15,32],horizon:[34,49,75],snow:[205,222,235],shade:[69,99,130],far:[52,68,94],rock:[39,56,81],pine:[33,63,69],water:[49,81,108]},
+{h:5,sky:[13,23,44],horizon:[65,69,97],snow:[164,183,210],shade:[66,85,122],far:[65,71,106],rock:[45,58,86],pine:[35,65,74],water:[61,85,121]},
+{h:7,sky:[69,82,112],horizon:[221,167,146],snow:[236,216,209],shade:[116,131,157],far:[139,133,157],rock:[93,105,134],pine:[55,86,88],water:[126,151,172]},
+{h:10,sky:[83,126,160],horizon:[175,203,216],snow:[229,239,239],shade:[126,164,184],far:[143,177,194],rock:[91,126,151],pine:[49,90,89],water:[94,155,184]},
+{h:15,sky:[73,115,152],horizon:[187,202,211],snow:[224,231,230],shade:[117,151,177],far:[134,159,183],rock:[83,115,146],pine:[45,82,83],water:[86,141,173]},
+{h:17,sky:[53,53,91],horizon:[205,130,126],snow:[219,194,210],shade:[103,111,150],far:[112,105,147],rock:[70,77,116],pine:[41,67,80],water:[92,110,151]},
+{h:18.5,sky:[18,28,61],horizon:[73,78,125],snow:[172,190,223],shade:[65,87,135],far:[64,73,119],rock:[41,56,96],pine:[32,59,76],water:[50,81,127]},
+{h:21,sky:[8,15,32],horizon:[34,49,75],snow:[205,222,235],shade:[69,99,130],far:[52,68,94],rock:[39,56,81],pine:[33,63,69],water:[49,81,108]},
+{h:24,sky:[8,15,32],horizon:[34,49,75],snow:[205,222,235],shade:[69,99,130],far:[52,68,94],rock:[39,56,81],pine:[33,63,69],water:[49,81,108]}
+];
+function hour(){const d=new Date();return settings.clock==='local'?d.getHours()+d.getMinutes()/60+d.getSeconds()/3600:+settings.clock;}
+function palette(){ const h=hour(); const i=frames.findIndex((f,j)=>j<frames.length-1 && h>=f.h && h<frames[j+1].h); const a=frames[Math.max(0,i)], b=frames[Math.min(frames.length-1,Math.max(0,i)+1)], t=(h-a.h)/(b.h-a.h); pal={sky:mix(a.sky,b.sky,t),horizon:mix(a.horizon,b.horizon,t),snow:mix(a.snow,b.snow,t),shade:mix(a.shade,b.shade,t),far:mix(a.far,b.far,t),rock:mix(a.rock,b.rock,t),pine:mix(a.pine,b.pine,t),water:mix(a.water,b.water,t),day:smooth(6,9,h)*(1-smooth(16,19,h)),dusk:Math.max(1-Math.abs(h-7)/2,1-Math.abs(h-17)/2,0)}; }
+function put(x:number,y:number,c:string,color:string){x=Math.round(x);y=Math.round(y);if(x>=0&&x<cols&&y>=0&&y<rows&&c!==' ')grid[y*cols+x]={c,color};}
+function text(x:number,y:number,s:string,color:string){for(let i=0;i<s.length;i++)put(x+i,y,s[i],color);}
+const X=(n:number)=>n*cols, Y=(n:number)=>n*rows;
+function river(y:number){ const t=(y/rows-.57)/.43; return { center:cols*(.515+.10*Math.sin(t*4.8-.3)+.07*t), half:cols*(.006+.102*Math.max(0,t)**1.9) }; }
+function terrain(x:number){return rows*(.641+.026*Math.sin(x/cols*14)+.015*Math.sin(x/cols*31));}
+function mountain(peaks:[number,number,number][],bottom:number,layer:number){
+ const tops:number[]=[];
+ for(let x=0;x<cols;x++){
+ let top=rows;let peakX=0; let peakY=0;
+ for(const [px,py,spread] of peaks){ const y=Y(py)+Math.abs(x-X(px))*rows/cols/spread; if(y<top){top=y;peakX=X(px);peakY=Y(py);} }
+ top+=Math.sin(x*.067+layer*3)*rows*.008+Math.sin(x*.21+layer)*.8+Math.sin(x*.77)*.35;
+ tops[x]=top;skyline[x]=Math.min(skyline[x]??rows,top);
+ for(let y=Math.ceil(top);y<Y(bottom);y++){
+ const depth=(y-top)/(Y(bottom)-top);const ridge=peakX+(y-peakY)*1.4;
+ const lit=x<ridge; const streak=Math.sin(x*.20+y*.43+layer)+Math.sin(x*.47-y*.29);
+ let col: string; let c:string;
+ if(layer===0){ col=blend(pal.far,pal.horizon,.22+depth*.25);c=pick('..,:/\\'); }
+ else {
+ // Ribs radiate down from each summit, rather than becoming uniform noise.
+ const slope=(x-peakX)/Math.max(3,y-peakY);
+ const ribs=Math.sin(slope*7+Math.sin(slope*3)*1.4)+Math.sin(slope*16)*.3;
+ const snow=depth<.12 || (lit&&ribs>-.55) || ribs>1.04;
+ col=snow?blend(pal.snow,pal.far,layer===1?.48:.16+depth*.16):blend(pal.rock,pal.far,layer===1?.55:.08);
+ c=snow?(hash(x,y)<.3?pick('_.:'):x<peakX?'/':'\\'):pick(':;./\\');
+ if(depth>.79){col=blend(pal.rock,pal.far,.4);c=pick('.,:;/\\');}
+ if(hash(x,y)<.04)c=' ';
+ }
+ put(x,y,c,col);
+ }
+ }
+ return tops;
+}
+function tree(x:number,y:number,h:number,depth:number){
+ const trunk=blend(pal.pine,pal.shade,.2); const green=blend(pal.pine,[17,34,44],depth*.6);
+ const snow=blend(pal.snow,pal.shade,.10+depth*.04);
+ for(let r=0;r<h;r++){
+ const tier=r%4;
+ const tierBase=Math.floor(r/4)*4;
+ const half=Math.max(0,Math.floor((tierBase/h)*h*.53+Math.min(2,tier)*.7)-(tier===3?2:0));
+ for(let dx=-half;dx<=half;dx++){
+ const edge=Math.abs(dx)/Math.max(1,half);const snowy=(tier===0||tier===1&&edge>.4||edge>.88)&&hash(x+dx,y-h+r)>.12;
+ const c=r===0?'^':snowy?(tier===0?pick('___/\\'):dx<0?'/':'\\'):pick('/\\vY;');
+ put(x+dx,y-h+r,c,snowy?snow:green);
+ }
+ }
+ text(x-1,y,'|||',trunk);put(x,y+1,'|',trunk);
+}
+function cabin(x:number,y:number,w:number,h:number){
+ const roof=Math.round(w*.28), start=y-h; const windows:[number,number][]=[];
+ const dark=blend([64,49,47],pal.rock,.35), wood=blend([133,98,78],pal.shade,.25);
+ for(let r=0;r<roof;r++){
+ const half=Math.round(w/2*r/roof);
+ for(let dx=-half;dx<=half;dx++)put(x+w/2+dx,start-roof+r,pick('_/\\^~'),blend(pal.snow,pal.shade,r/roof*.22));
+ put(x+w/2-half,start-roof+r,'/',rgb(pal.snow)); put(x+w/2+half,start-roof+r,'\\',rgb(pal.snow));
+ }
+ text(x-1,start,'_'.repeat(w+3),rgb(pal.snow));
+ for(let yy=start+1;yy<=y;yy++)for(let xx=x;xx<=x+w;xx++)put(xx,yy,yy===y?'_':xx===x||xx===x+w?'|':pick('=-:='),(xx>x+w*.67)?dark:wood);
+ const winH=Math.max(2,Math.round(h*.35));
+ for(const wx of [x+Math.round(w*.18),x+Math.round(w*.68)]){
+ for(let yy=y-h+2;yy<y-h+2+winH;yy++){
+ text(wx,yy,'[]', '#e5af68'); windows.push([wx,yy],[wx+1,yy]);
+ }
+ }
+ text(x+Math.round(w*.44),y-2,'| |',dark); text(x+Math.round(w*.44),y-1,'|.|',dark);
+ const cx=x+Math.round(w*.75);for(let yy=start-roof+1;yy<start-roof+5;yy++)text(cx,yy,'H',wood);
+ text(cx-1,start-roof,'___',rgb(pal.snow));
+ cabins.push({x,y,w,h,chimney:cx,windows});
+}
+function generate(){
+ palette();rng=random(settings.seed);grid=new Array(cols*rows);skyline=new Array(cols).fill(rows);cabins=[];
+ // The sky itself is a field of colored type, never a painted gradient.
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+ const f=y/rows; if(rng()<.3+pal.dusk*.35)put(x,y,pick('..,`'),blend(pal.sky,pal.horizon,Math.min(1,f*1.8)*(.40+pal.dusk*.5)));
+ }
+ mountain([[.02,.32,2.1],[.18,.20,1.4],[.37,.28,1.8],[.56,.17,1.65],[.77,.24,1.65],[.96,.31,1.4]],.64,0);
+ mountain([[-.03,.39,1.4],[.20,.29,1.3],[.43,.39,1.8],[.68,.275,1.35],[.9,.35,1.6]],.66,1);
+ mountain([[-.04,.50,1.4],[.10,.37,1.45],[.31,.46,1.3],[.84,.40,1.3],[1.03,.33,1.3]],.70,2);
+ // Undulating snowfields and a receding, winding ribbon of ice.
+ for(let x=0;x<cols;x++)for(let y=Math.round(terrain(x));y<rows;y++){
+ const r=river(y), d=Math.abs(x-r.center);const water=y>Y(.64)&&d<r.half;
+ const wave=Math.sin(x*.035+y*.26)+Math.sin(y*.16-x*.018);
+ let c=water?pick('~_-=~_'):pick('.,`\'_-.:');
+ let color=water?blend(pal.water,pal.snow,(Math.sin(y*.7+x*.07)*.5+.5)*.30):blend(pal.shade,pal.snow,.47+wave*.13+hash(x,y)*.14);
+ if(!water&&hash(x,y)>.85)c=' ';
+ if(!water&&Math.sin(y*.17+x*.009)>.65&&hash(x,y)>.5){c='_';color=blend(pal.snow,pal.shade,.15);}
+ if(water&&hash(x,y)>.64)c='-';
+ if(water&&Math.abs(x-r.center)<r.half*.45&&hash(x,y)>.8){c='_';color=blend(pal.water,pal.snow,.65);}
+ if(water&&Math.abs(d-r.half)<1.5){c=pick('_~.');color=rgb(pal.snow);}
+ if(!water&&Math.abs(d-r.half)<2.8&&y>Y(.68)){c='_';color=blend(pal.snow,pal.shade,.12);}
+ put(x,y,c,color);
+ }
+ // Forests recede in three bands, with deliberately open village clearings.
+ for(let band=0;band<3;band++){
+ const count=band===0?115:band===1?76:42;
+ for(let i=0;i<count;i++){
+ const x=rng()*cols,y=Y(.60+band*.066)+rng()*Y(.055);
+ const nx=x/cols;if(band>0 && nx>.32 && nx<.73)continue;
+ tree(Math.round(x),Math.round(y),Math.round(Y(.035+band*.025+rng()*.028)),.15+band*.2);
+ }
+ }
+ // Village buildings are arranged by depth, tucked below the pass.
+ cabin(Math.round(X(.405)),Math.round(Y(.664)),Math.round(X(.045)),Math.round(Y(.049)));
+ cabin(Math.round(X(.481)),Math.round(Y(.654)),Math.round(X(.038)),Math.round(Y(.046)));
+ cabin(Math.round(X(.56)),Math.round(Y(.675)),Math.round(X(.049)),Math.round(Y(.054)));
+ cabin(Math.round(X(.342)),Math.round(Y(.714)),Math.round(X(.062)),Math.round(Y(.067)));
+ cabin(Math.round(X(.65)),Math.round(Y(.736)),Math.round(X(.067)),Math.round(Y(.073)));
+ // A narrow village steeple.
+ const sx=Math.round(X(.542)),sy=Math.round(Y(.639));
+ for(let y=sy-9;y<sy+2;y++)text(sx-1,y,y<sy-5?' /\\ ': '|::|',y<sy-5?rgb(pal.snow):blend(pal.rock,pal.snow,.3));
+ put(sx,sy-11,'+',rgb(pal.snow));text(sx-2,sy+2,'/___\\',rgb(pal.snow));
+ // Footpaths, fence rails and snowbanks at the near cabins.
+ for(let y=Math.round(Y(.72));y<Y(.93);y++){
+ const x=X(.36)+(y-Y(.72))*.42+Math.sin(y*.14)*3;
+ text(x,y,pick('..::')+' .',blend(pal.snow,pal.shade,.1));
+ }
+ for(let i=0;i<13;i++){const x=Math.round(X(.16)+i*X(.012)),y=Math.round(Y(.83)+Math.sin(i*.18)*2);text(x,y-1,'_',rgb(pal.snow));text(x,y,'|--',blend(pal.rock,pal.snow,.4));put(x,y+1,'|',rgb(pal.rock));}
+ // An arched timber footbridge joins the two banks.
+ const by=Math.round(Y(.815)),br=river(by),bw=Math.round(br.half*2+8),bx=Math.round(br.center-bw/2);
+ for(let i=0;i<bw;i++){const arch=Math.round(Math.sin(i/bw*Math.PI)*2);put(bx+i,by-arch,'_',rgb(pal.snow));put(bx+i,by+2-arch,'=',blend([146,111,84],pal.shade,.3));if(i%4===0)text(bx+i,by+1-arch,'|',rgb(pal.snow));}
+ // Foreground firs make a theatrical, asymmetric frame.
+ for(const [x,y,h] of [[.035,.92,.27],[.105,.97,.24],[.185,.88,.17],[.255,1.03,.21],[.80,.99,.23],[.88,.91,.22],[.965,1.03,.35],[.73,1.09,.18]])tree(Math.round(X(x)),Math.round(Y(y)),Math.round(Y(h)),.8);
+ // A few boulders and tufts emerging from the snow.
+ for(let i=0;i<55;i++){const x=rng()*cols,y=Y(.80)+rng()*Y(.2);const r=river(y);if(Math.abs(x-r.center)<r.half+3)continue;text(x,y,pick('.,')+pick('/\\_')+pick('.,'),blend(pal.shade,pal.snow,.45));}
+ bctx.fillStyle=rgb(pal.sky);bctx.fillRect(0,0,width,height); bctx.font=`bold ${font}px "Courier New",monospace`;bctx.textBaseline='middle'; bctx.textAlign='center';
+ // Batch by color to avoid one state switch per character.
+ const groups=new Map<string,[string,number,number][]>();
+ grid.forEach((cell,i)=>{if(!cell)return;let g=groups.get(cell.color);if(!g)groups.set(cell.color,g=[]);g.push([cell.c,(i%cols+.5)*cw,(Math.floor(i/cols)+.5)*ch]);});
+ for(const [color,cells] of groups){bctx.fillStyle=color;for(const [c,x,y] of cells)bctx.fillText(c,x,y);}
+ dirty=false;
+}
+function glyph(x:number,y:number,c:string,color:string,alpha=1){ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fillText(c,(x+.5)*cw,(y+.5)*ch);}
+function skyGlyph(x:number,y:number,c:string,color:string,alpha=1){const ix=Math.round(x);if(y<(skyline[ix]??rows)-1)glyph(x,y,c,color,alpha);}
+function overlay(t:number){
+ const night=1-pal.day;
+ // Pinpoint stars, several with a tiny ASCII diffraction cross.
+ for(let i=0;i<185;i++){
+ const x=hash(i,4)*cols,y=hash(i,8)*Y(.56),a=(.35+.5*(.5+.5*Math.sin(t*.4+hash(i,12)*60)))*night;
+ if(a>.02)skyGlyph(x,y,i%19===0?'+':i%7===0?'*':'.',blend(pal.snow,[210,205,238],.5),a);
+ }
+ // A softly illuminated moon, shaded entirely with characters.
+ const mx=X(.802),my=Y(.145),rad=Y(.041);
+ if(night>.04){for(let yy=-rad;yy<=rad;yy++)for(let xx=-rad*1.75;xx<=rad*1.75;xx++){
+ const d=(xx/(rad*1.75))**2+(yy/rad)**2;if(d>1)continue;
+ const shade=xx< -rad*.4?.6:1;skyGlyph(mx+xx,my+yy,d>.73?'.':hash(xx,yy)>.75?'o':pickMoon(xx,yy),blend(pal.snow,[245,235,209],.55),night*shade);
+ }}
+ if(pal.day>.15){const sx=X(.24),sy=Y(.17),radius=Y(.028);for(let y=-radius;y<=radius;y++)for(let x=-radius*1.7;x<=radius*1.7;x++)if((x/(radius*1.7))**2+(y/radius)**2<1)skyGlyph(sx+x,sy+y,hash(x,y)>.5?':':'o','#f2d8ae',pal.day*.7);}
+ // A rare auroral curtain: long waves of dim type, never solid shapes.
+ const auroraPhase=t%1100,aurora=night*smooth(170,230,auroraPhase)*(1-smooth(350,430,auroraPhase));
+ if(aurora>.005){for(let x=Math.round(cols*.04);x<cols*.76;x++){const u=(x/cols-.04)/.72;const yy=Y(.12)+Math.sin(u*7+t*.018)*Y(.025)+Math.sin(u*17-t*.025)*Y(.012);for(let k=0;k<12;k++){if(hash(x,k)<.2)continue;const a=aurora*Math.sin(u*Math.PI)*(1-k/12)*(.12+.20*hash(x,k));skyGlyph(x,yy+k,k>7?':':'|',blend([108,190,164],[148,130,194],u*.8+k/24),a);}}}
+ // Clouds drift slowly across the higher sky, keeping the peaks legible.
+ for(let c=0;c<5;c++){
+ const cx=((hash(c,20)*cols+t*(.13+c*.014))%(cols+90))-45,cy=Y(.10+c*.047);
+ for(let i=-35;i<35;i++){const spread=Math.cos(i/35*Math.PI/2);for(let k=0;k<3;k++)if(hash(i+c*91,k)>.38)skyGlyph(cx+i,cy+Math.sin(i*.09+c)*1.1+k,pickCloud(i,k),blend(pal.horizon,pal.snow,.15),spread*.18);}
+ }
+ // Amber windows breathe independently; small light pools are also type.
+ for(const [i,c] of cabins.entries()){
+ const warm=1-pal.day*.72; const f=.82+.10*Math.sin(t*1.2+i*7)+.04*Math.sin(t*3.1+i);
+ for(const [x,y] of c.windows)glyph(x,y,'#',blend([163,113,63],[255,208,131],f),warm);
+ for(let k=0;k<18;k++){const x=c.x+c.w*.5+(hash(k,i)-.5)*c.w*1.6,y=c.y+1+hash(k,i+9)*3;glyph(x,y,k%3===0?'_':'.','#d6a96a',warm*.25);}
+ const wind=Math.sin(t/85)*.65+Math.sin(t/37)*.2;
+ for(let k=0;k<15;k++){
+ const age=((t*.6+k/15*12)%12),x=c.chimney+Math.sin(age*.7+i)*.6+age*wind,y=c.y-c.h-Math.round(c.w*.28)-age*.8;
+ skyOrSmoke(x,y,age<4?'~':age<8?':':'.',blend(pal.snow,pal.far,.42),(1-age/12)*.45);
+ }
+ }
+ // Snow has three depths; its gusts slowly change direction and strength.
+ const gust=Math.sin(t/65)*.8+Math.sin(t/23)*.2,intensity=.65+.35*(.5+.5*Math.sin(t/113));
+ const count=Math.round(cols*2.0*settings.snow*intensity);
+ for(let i=0;i<count;i++){
+ const z=i%3,speed=[.65,1.2,2.3][z],startX=hash(i,41)*cols,startY=hash(i,42)*rows;
+ const y=(startY+t*speed)%(rows+6)-3;
+ const x=((startX+Math.sin(t/65)*52*speed+Math.sin(t*.15+i)*.6+gust*y*.16)%(cols+4)+cols+4)%(cols+4)-2;
+ glyph(x,y,z===2?'*':z===1?'.':"'",rgb(pal.snow),[.22,.42,.72][z]);
+ }
+ // A meteor every few minutes, with a brief tapered trail.
+ const meteor=t%217;if(meteor>180&&meteor<182.7&&night>.3){const p=(meteor-180)/2.7;for(let k=0;k<9;k++)skyGlyph(X(.14+p*.29)-k,Y(.08+p*.17)-k*.32,k===0?'*':'-',rgb(pal.snow),(1-k/9)*Math.sin(p*Math.PI));}
+ // A small deer ventures out beside the path, then disappears into the firs.
+ const deer=t%310;if(deer>95&&deer<136){const p=(deer-95)/41,x=X(.24+p*.13),y=Y(.794);glyph(x,y-1,'Y',rgb(pal.shade),.85);for(const [j,s] of [' /) ', '(oo)', Math.floor(t*2)%2?' /\\ ':' || '].entries())for(let k=0;k<s.length;k++)if(s[k]!==' ')glyph(x+k,y+j,s[k],blend(pal.rock,pal.snow,.3));}
+ // A very occasional, quiet seasonal silhouette.
+ const sleigh=t%1800;if(settings.seasonal&&sleigh>950&&sleigh<985&&night>.5){const x=X(-.15+(sleigh-950)/35*1.35),y=Y(.085)+Math.sin(t*.12);const art=['  \\o/       \\o/        _','  (>)---.---(>)--------[__]','  / \\       / \\        \\___'];art.forEach((s,j)=>{for(let k=0;k<s.length;k++)if(s[k]!==' ')skyGlyph(x+k,y+j,s[k],blend(pal.snow,pal.far,.2),.75);});}
+ ctx.globalAlpha=1;
+}
+function pickMoon(x:number,y:number){return ['@','O','o',':'][Math.floor(hash(x,y)*4)];}
+function pickCloud(x:number,y:number){return ['.','~','-',','][Math.floor(hash(x,y)*4)];}
+function skyOrSmoke(x:number,y:number,c:string,color:string,a:number){glyph(x,y,c,color,a);}
+function resize(){
+ // Fixed 16:9 stage. Browser/device pixels are capped at 4K for predictable TV load.
+ const w=innerWidth,h=innerHeight;const ratio=16/9;const cssW=Math.min(w,h*ratio),cssH=cssW/ratio;
+ const dpr=Math.min(devicePixelRatio||1,3840/cssW,2160/cssH,2);
+ width=Math.round(cssW*dpr);height=Math.round(cssH*dpr);canvas.width=base.width=width;canvas.height=base.height=height;
+ canvas.style.width=`${cssW}px`;canvas.style.height=`${cssH}px`;cols=settings.density;rows=Math.round(cols*9/16*.60);cw=width/cols;ch=height/rows;font=cw/0.60;
+ ctx.font=`bold ${font}px "Courier New",monospace`;ctx.textBaseline='middle';ctx.textAlign='center';dirty=true;
+}
+function tick(now:number){requestAnimationFrame(tick);if(document.hidden){last=now;return;}const dt=Math.min(.1,(now-(last||now))/1000);last=now;if(!paused)sim+=dt*settings.motion;
+ const minute=settings.clock==='local'?String(Math.floor(Date.now()/60000)):settings.clock;if(minute!==paletteMinute){paletteMinute=minute;dirty=true;}
+ if((paused||settings.motion===0)&&!dirty)return;
+ if(now-lastDraw<1000/30&&!dirty)return;lastDraw=now-(now-lastDraw)%(1000/30);
+ if(dirty)generate();
+ ctx.globalAlpha=1;ctx.fillStyle=rgb(pal.sky);ctx.fillRect(0,0,width,height);
+ ctx.save();if(settings.shift){ctx.translate(Math.sin(sim/180)*cw*.65,Math.sin(sim/233)*ch*.4);}
+ ctx.drawImage(base,0,0);overlay(sim);ctx.restore();
+ if(settings.brightness<100){ctx.fillStyle=`rgba(0,0,0,${1-settings.brightness/100})`;ctx.fillRect(0,0,width,height);}else if(settings.brightness>100){ctx.fillStyle=`rgba(230,237,255,${(settings.brightness-100)/400})`;ctx.fillRect(0,0,width,height);}
+}
+function save(){try{localStorage.setItem('winter-valley',JSON.stringify(settings));}catch{/* Storage is optional. */}}
+function openSettings(){if(!dialog.open){document.body.classList.add('controls');dialog.showModal();}}
+dialog.addEventListener('close',()=>document.body.classList.remove('controls'));
+for(const name of ['density','brightness','motion','snow','clock','seed','seasonal','shift'] as const){
+ const el=document.getElementById(name) as HTMLInputElement|HTMLSelectElement;
+ if(el instanceof HTMLInputElement&&el.type==='checkbox')el.checked=settings[name] as boolean;else el.value=String(settings[name]);
+ el.addEventListener('input',()=>{
+ const value=el instanceof HTMLInputElement&&el.type==='checkbox'?el.checked:['density','brightness','motion','snow'].includes(name)?+el.value:el.value;
+ Object.assign(settings,{[name]:value});save();dirty=true;if(name==='density')resize();
+ document.querySelector('#brightness-value')!.textContent=`${settings.brightness}%`;
+ });
+}
+document.querySelector('#brightness-value')!.textContent=`${settings.brightness}%`;
+async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else {await document.documentElement.requestFullscreen();if(dialog.open)dialog.close();}document.querySelector('#display-status')!.textContent='';}catch{openSettings();document.querySelector('#display-status')!.textContent='This browser did not allow fullscreen. Use its fullscreen or kiosk mode, or try again directly on the TV.';}}
+document.querySelector('#fullscreen')!.addEventListener('click',fullscreen);
+addEventListener('fullscreenchange',()=>{document.querySelector('#fullscreen')!.textContent=document.fullscreenElement?'Leave fullscreen':'Enter fullscreen';});
+addEventListener('keydown',e=>{if(dialog.open)return;if(e.key.toLowerCase()==='s'||e.key==='Enter'){e.preventDefault();openSettings();}if(e.key.toLowerCase()==='f'){e.preventDefault();void fullscreen();}if(e.code==='Space'){e.preventDefault();paused=!paused;dirty=true;}});
+canvas.addEventListener('dblclick',fullscreen);
+let longPress:ReturnType<typeof setTimeout>|undefined;
+canvas.addEventListener('pointerdown',()=>{longPress=setTimeout(openSettings,850);});
+for(const event of ['pointerup','pointercancel','pointerleave','pointermove'])canvas.addEventListener(event,()=>clearTimeout(longPress));
+addEventListener('resize',resize);
+resize();requestAnimationFrame(tick);
+// Explicit deterministic preview controls for visual QA; never visible in normal operation.
+if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim})}});
