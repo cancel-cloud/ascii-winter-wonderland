@@ -36,4 +36,8 @@ TypeScript checking and the Vite production build passed. The final build consis
 
 Both `compose.yaml` and `compose.portainer.yaml` passed `docker compose config --quiet`. The Portainer file references a prebuilt local image and the README explains building it on the managed endpoint, because the web editor does not receive a local build context.
 
-The Docker client is installed, but its configured daemon socket is unavailable. Docker image build, container startup, Nginx runtime configuration, health check and read-only filesystem operation could not be executed here. These need verification on the Debian host. Nginx is configured for one worker, port 8080, an unprivileged runtime and temporary paths under `/tmp`.
+The initial local Docker daemon was unavailable. A subsequent deployment verified the full production Docker build on a Debian x86_64 Docker host through Portainer. The resulting container started successfully as user 101 with a read-only root filesystem, dropped capabilities and temporary paths under `/tmp`. Its health check reported healthy, with zero failing checks. HTTP returned 200 through Nginx on the chosen host port.
+
+A browser inspection of that live deployment confirmed a rendered 1920×1080 canvas, hidden normal UI and cursor, working settings, locally served JavaScript/CSS, and zero console errors. `previews/deployed-1080p.png` captures the deployed page. No private deployment address or access credential is included in this repository.
+
+GitHub Actions also passed dependency installation, TypeScript/Vite build, Docker image build and an HTTP smoke test under read-only/unprivileged container restrictions. Nginx uses one worker and listens on container port 8080.
