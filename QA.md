@@ -2,6 +2,12 @@
 
 Local checks on 30 November 2026 used automated headed Chrome. Browser key events approximate a TV remote; physical remote behavior and a physical-TV endurance run remain unverified.
 
+## CI-gated automatic deployment
+
+The GitHub workflow promotes `main` to `deploy` only after the existing application, Docker smoke and persistent-volume replacement tests succeed. Promotion does not run for pull requests. The promotion job alone has repository write permission. Workflow concurrency cancels superseded runs; promotion is a fast-forward push.
+
+Validated `compose.gitops.yaml` with Docker Compose. On the homelab, migrated the web-editor stack to a Git-backed stack watching `refs/heads/deploy` every minute, with forced periodic redeployment disabled. Portainer built the source successfully using `pull_policy: build`. The replacement container became healthy, retained the existing port and named settings volume, and returned the identical settings document at revision 37. The migration required a one-time stack recreation; subsequent updates use GitOps.
+
 ## Centerpiece tree, color and motion (1.2.2)
 
 The overlook centerpiece is now 24% of the landscape height, up from 11.2%, with a reserved crown corridor and a larger star. Its emerald foliage and gold, ruby, emerald and ice-blue ornaments use larger ASCII cores. Reduced white additive ink keeps the colored lights saturated at the 200% boost. Tree lights roll through smooth 3.8–6.6 second waves; other festive bulbs have staggered 4.8–8 second cycles. The star and lanterns stay steady.

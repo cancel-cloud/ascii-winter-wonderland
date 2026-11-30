@@ -5,6 +5,9 @@ services:
     build: .
     pull_policy: build
     container_name: winter-wonderland
+    labels:
+      io.winter-wonderland.deployment: gitops
+      org.opencontainers.image.source: https://github.com/cancel-cloud/ascii-winter-wonderland
     ports:
       - "${WINTER_BIND:-8080}:8080"
     restart: unless-stopped
