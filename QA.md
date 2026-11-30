@@ -2,6 +2,14 @@
 
 Local checks on 30 November 2026 used automated headed Chrome. Browser key events approximate a TV remote; physical remote behavior and a physical-TV endurance run remain unverified.
 
+## Centerpiece tree, color and motion (1.2.2)
+
+The overlook centerpiece is now 24% of the landscape height, up from 11.2%, with a reserved crown corridor and a larger star. Its emerald foliage and gold, ruby, emerald and ice-blue ornaments use larger ASCII cores. Reduced white additive ink keeps the colored lights saturated at the 200% boost. Tree lights roll through smooth 3.8–6.6 second waves; other festive bulbs have staggered 4.8–8 second cycles. The star and lanterns stay steady.
+
+Inspected 720p, 1080p and 4K, sunrise, daylight and blue hour, and all three scenes. At 240/340/440 columns the featured tree measured 23.5–24.3% of scene height; no tree roots were in the lake. In a live 2.3-second animation sample, 70 of 127 light stamps changed opacity by more than 0.15. Simulation time advanced normally, and a short 4K sample measured approximately 29.99 fps. The featured tree has 58 decorative glyphs at Fine density, including its star.
+
+Local pause now displays Paused in the motion control. Adjusting that slider resumes animation; automated browser interaction verified both behaviors. All four persistence integration tests pass. Saved settings fields, defaults, schema and volume remain unchanged.
+
 ## Market and tree clarity (1.2.1)
 
 Replaced the crowded eight-stall ring with five separated open-front kiosks. Stalls now have low snow canopies, striped awnings, posts and counters instead of closed cabin walls, house windows and smoking chimneys. Overhead strings no longer cross the market. Distant bulbs are compact luminous points, including at the 200% boost; close-up scene accents keep their larger glow.

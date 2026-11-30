@@ -1,6 +1,6 @@
 import type { Settings } from './settings';
 type Element = HTMLInputElement | HTMLSelectElement;
-export function controls(get: () => Settings, update: (patch: Partial<Settings>) => void, pause: () => void) {
+export function controls(get: () => Settings, update: (patch: Partial<Settings>) => void, pause: () => void, isPaused: () => boolean = () => false) {
   const dialog = document.querySelector<HTMLDialogElement>('#settings')!;
   const canvas = document.querySelector<HTMLCanvasElement>('#world')!;
   const launcher = document.querySelector<HTMLButtonElement>('#settings-launcher')!;
@@ -13,7 +13,7 @@ export function controls(get: () => Settings, update: (patch: Partial<Settings>)
       if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = value as boolean;
       else el.value = String(percent.includes(key) ? Math.round((value as number) * 100) : value);
       const output = document.getElementById(key + '-value');
-      if (output) output.textContent = `${percent.includes(key) ? Math.round((value as number) * 100) : value}%`;
+      if (output) output.textContent = key === 'motion' && isPaused() ? 'Paused' : `${percent.includes(key) ? Math.round((value as number) * 100) : value}%`;
     }
   }
   for (const key of fields) {
