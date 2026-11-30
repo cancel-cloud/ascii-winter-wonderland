@@ -23,6 +23,12 @@ A browser migration test loaded the old browser-only shape with brightness 75%, 
 
 The Compose files attach the explicitly named `winter-wonderland-settings` volume at `/data`. Both pass `docker compose config --quiet`. CI builds the production image, writes settings through the API, removes/replaces its test container, and checks that the same volume retains the saved snow value.
 
+## Live stack upgrade (1.1)
+
+The updated image was built on the Debian Docker endpoint and deployed through Portainer while preserving the existing host port. Container inspection confirmed an unprivileged Node process, a read-only root filesystem and the read/write `winter-wonderland-settings` volume mounted at `/data`. The health check passed.
+
+The live `/settings` page was inspected at 1080p: upper-left panel at (20,20), transparent backdrop, server-confirmed saved status, successful OK/Enter opening and no console errors in the steady-state check. Saved settings were then read before and after restarting the live application container and were identical, including their revision. CI independently passed the full Docker container-replacement persistence check.
+
 ## Christmas scene and rendering (1.1)
 
 The second composition has a large decorated fir, star, gifts, market stalls, a chapel, festive roof lines, hanging garlands, lanterns, snowy paths and a small frozen pond. The original Alpine valley remains available. Everyday window and lantern light is separate from the adjustable Christmas decorations.
