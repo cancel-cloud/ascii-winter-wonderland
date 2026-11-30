@@ -2,6 +2,16 @@
 
 Local checks on 30 November 2026 used automated headed Chrome. Browser key events approximate a TV remote; physical remote behavior and a physical-TV endurance run remain unverified.
 
+## Market and tree clarity (1.2.1)
+
+Replaced the crowded eight-stall ring with five separated open-front kiosks. Stalls now have low snow canopies, striped awnings, posts and counters instead of closed cabin walls, house windows and smoking chimneys. Overhead strings no longer cross the market. Distant bulbs are compact luminous points, including at the 200% boost; close-up scene accents keep their larger glow.
+
+Rebuilt firs with connected trunks, opaque silhouettes, separate snow-covered boughs and small-tree shapes. The overlook forest is drawn back-to-front, and ornaments are fitted to the new branch widths. Removed the tiny wooded lake island that looked like a stray tree.
+
+Inspected the market and forest in 720p close-ups, then the complete view at 1080p and 4K. Runtime checks found no tree roots or building footprints in the lake at 240/340/440 columns. Checked all three scenes and the 200% boost. A short 4K sample measured approximately 29.98 fps on the development machine.
+
+Separated layout randomness from sky/text rendering. The same buildings and trees now remain in place across sunrise, daylight and blue-hour lighting; only their lighting changes. Existing persistence tests pass, and saved settings/storage formats remain unchanged.
+
 ## Lakeside mountain overlook and stronger lights (1.2)
 
 Rebuilt the new scene after visual review rejected a regular arrangement of houses. **Scenery 4 · Mountain overlook** now uses seeded clusters and rejection sampling around an irregular frozen lake. House footprints, roof sizes and roof pitches vary. Winding lanes connect the clusters; a church has a separate nave, steeple, illuminated belfry and cross. Eight small market stalls form a local clearing around a Christmas tree. Forested mountain flanks enclose the basin, and a close snowy ridge establishes the high viewpoint.

@@ -4,7 +4,7 @@ A silent, living winter landscape drawn entirely with individually colored ASCII
 
 ![Moonlit alpine valley](previews/moonlit-1080p.png)
 
-Choose **Alpine valley**, **Christmas village**, or **Scenery 4 · Mountain overlook**. The overlook looks down from a snowy ridge at an irregular lakeside settlement: clustered chalets, winding lanes, a church with a bell tower, a small Christmas market, and warm lights reflected across frozen water. Steep mountains and forests enclose the lake. House positions, roof sizes and roof pitches vary with the landscape seed.
+Choose **Alpine valley**, **Christmas village**, or **Scenery 4 · Mountain overlook**. The overlook looks down from a snowy ridge at an irregular lakeside settlement: clustered chalets, winding lanes, a church with a bell tower, a small Christmas market, and warm lights reflected across frozen water. Steep mountains and forests enclose the lake. House positions, roof sizes and roof pitches vary with the landscape seed. Five open-front market kiosks have separate canopies, counters and clear paths. The lake stays open and free of decorative islands. Firs use opaque, connected silhouettes and distinct snow-covered branches.
 
 ![Christmas village](previews/christmas-1080p.png)
 
@@ -41,7 +41,7 @@ Sliders control snowfall (0–200%), brightness (15–120%), Christmas lights (0
 
 Open `http://YOUR-SERVER-IP:8080/settings` on a phone or another computer. The controller changes the same saved settings as the television. Other open screens pick up changes within approximately four seconds. Each TV still uses its own local clock when Follow local time is selected.
 
-The Christmas lights slider controls tree decorations, festive garlands and roof lights. The normal 100% setting has a stronger luminous core; 100–200% adds extra glow without changing your saved base preference. Bright ASCII cores and larger character glints give them a warm glow, while individual bulbs gently blink on staggered 6–13 second cycles. The tree-top star and lanterns remain steadier; Still mode and pause freeze the light animation. Everyday cabin windows and lanterns keep their warm glow even when Christmas decorations are turned off.
+The Christmas lights slider controls tree decorations, festive garlands and roof lights. The normal 100% setting has a stronger luminous core; 100–200% adds extra glow without changing your saved base preference. Bright ASCII cores give them a warm glow. Distant village bulbs use compact points so they do not cover roofs or resemble floating rings, while individual bulbs gently blink on staggered 6–13 second cycles. The tree-top star and lanterns remain steadier; Still mode and pause freeze the light animation. Everyday cabin windows and lanterns keep their warm glow even when Christmas decorations are turned off.
 
 ## Settings that survive upgrades
 

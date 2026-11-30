@@ -3,16 +3,18 @@ import { normalizeSettings, type Settings } from './settings';
 import { Preferences, localPreferences } from './preferences';
 import { controls } from './controls';
 
+type Fir = {x:number;y:number;h:number};
 type RGB = [number, number, number];
 type Cell = { c: string; color: string };
 type Bulb = { x: number; y: number; c: string; color: string; fixed?: boolean };
-type Cabin = { x: number; y: number; w: number; h: number; roof: number; chimney: number; windows: [number, number][] };
+type Cabin = { x: number; y: number; w: number; h: number; roof: number; chimney: number; windows: [number, number][]; market?: boolean };
 let settings: Settings = localPreferences();
 const canvas = document.querySelector<HTMLCanvasElement>('#world')!;
 const ctx = canvas.getContext('2d', { alpha: false })!;
 const base = document.createElement('canvas');
 const bctx = base.getContext('2d')!;
 let cols=340, rows=115, cw=1, ch=1, font=1, grid: (Cell|undefined)[] = [], skyline: number[] = [], cabins: Cabin[] = [];
+let firs: Fir[] = [];
 let decorations: Bulb[] = [], lanterns: [number, number, number][] = [];
 let rng: ()=>number, sim=0, last=0, lastDraw=0, paletteMinute='', paused=false, dirty=true, forceDraw=true;
 let width=1920, height=1080;
@@ -70,20 +72,46 @@ function mountain(peaks:[number,number,number][],bottom:number,layer:number){
  }
  return tops;
 }
+function firSpan(r:number,h:number){const step=Math.max(2,Math.round(h/7));return Math.max(0,Math.floor(r*.48*(1-.24*((r%step)/step))));}
 function tree(x:number,y:number,h:number,depth:number){
- const trunk=blend(pal.pine,pal.shade,.2); const green=blend(pal.pine,[17,34,44],depth*.6);
- const snow=blend(pal.snow,pal.shade,.10+depth*.04);
- for(let r=0;r<h;r++){
- const tier=r%4;
- const tierBase=Math.floor(r/4)*4;
- const half=Math.max(0,Math.floor((tierBase/h)*h*.53+Math.min(2,tier)*.7)-(tier===3?2:0));
- for(let dx=-half;dx<=half;dx++){
- const edge=Math.abs(dx)/Math.max(1,half);const snowy=(tier===0||tier===1&&edge>.4||edge>.88)&&hash(x+dx,y-h+r)>.12;
- const c=r===0?'^':snowy?(tier===0?pick('___/\\'):dx<0?'/':'\\'):pick('/\\vY;');
- put(x+dx,y-h+r,c,snowy?snow:green);
+ x=Math.round(x);y=Math.round(y);h=Math.max(3,Math.round(h));firs.push({x,y,h});
+ const top=y-h,step=Math.max(2,Math.round(h/7)),foliage=h-2;
+ const green=blend(pal.pine,[12,29,37],.22+depth*.36),inner=blend(pal.pine,pal.shade,.10);
+ const snow=blend(pal.snow,pal.shade,.10+depth*.10),wood=blend([94,80,65],pal.shade,.40);
+ if(h<=6){
+   for(let r=0;r<h;r++){
+     const half=Math.floor(r*.55);
+     for(let dx=-half;dx<=half;dx++){
+       const xx=x+dx,yy=top+r;if(xx<0||xx>=cols||yy<0||yy>=rows)continue;
+       grid[yy*cols+xx]=undefined;
+       put(xx,yy,r===0?'^':half===0?'|':dx===-half?'/':dx===half?'\\':r%2===0?'_':'.',r%2===0?snow:inner);
+     }
+   }
+   put(x,y,'|',wood);return;
  }
+ const asym=.93+hash(x,y)*.12;
+ const span=(r:number)=>firSpan(r,h);
+ // An opaque, connected silhouette stops mountain lines showing through the fir.
+ for(let r=0;r<foliage;r++){
+   const half=span(r),left=Math.round(half*asym),right=Math.round(half*(2-asym));
+   for(let dx=-left;dx<=right;dx++){
+     const xx=x+dx,yy=top+r;if(xx<0||xx>=cols||yy<0||yy>=rows)continue;
+     grid[yy*cols+xx]=undefined;
+     const edge=dx===-left||dx===right;
+     put(xx,yy,r===0?'^':edge?(dx<0?'/':'\\'):hash(xx,yy)>.78?';':'.',edge?inner:green);
+   }
+   if(r>h*.44)put(x,top+r,'|',wood);
  }
- text(x-1,y,'|||',trunk);put(x,y+1,'|',trunk);
+ // Snow rests on individual drooping boughs, with dark foliage between them.
+ for(let r=step;r<foliage;r+=step){
+   const half=span(r);if(half<1)continue;
+   for(let dx=-Math.round(half*asym);dx<=Math.round(half*(2-asym));dx++){
+     if(dx===0&&h>7)continue;
+     const tip=Math.abs(dx)/Math.max(1,half),yy=top+r+Math.round(tip*.7);
+     put(x+dx,yy,tip>.78?(dx<0?'/':'\\'):'_',snow);
+   }
+ }
+ put(x,top,'^',snow);put(x,y-2,'|',wood);put(x,y-1,'|',wood);put(x,y,'|',wood);
 }
 function cabin(x:number,y:number,w:number,h:number,pitch=.28){
  const roof=Math.round(w*pitch), start=y-h; const windows:[number,number][]=[];
@@ -121,6 +149,7 @@ function paintAlpine(){
  if(!water&&Math.abs(d-r.half)<2.8&&y>Y(.68)){c='_';color=blend(pal.snow,pal.shade,.12);}
  put(x,y,c,color);
  }
+ rng=random(settings.seed+':alpine-layout');
  // Forests recede in three bands, with deliberately open village clearings.
  for(let band=0;band<3;band++){
  const count=band===0?115:band===1?76:42;
@@ -165,6 +194,7 @@ function paintChristmas(){
    put(x,y,c,ice?blend(pal.water,pal.snow,.18+hash(x,y)*.3):blend(pal.shade,pal.snow,.57+wave*.1));
    if(pond>1&&pond<1.16)put(x,y,'_',rgb(pal.snow));
  }
+ rng=random(settings.seed+':christmas-layout');
  for(let i=0;i<140;i++){
    const x=rng()*cols,y=Y(.625)+rng()*Y(.055);
    tree(Math.round(x),Math.round(y),Math.round(Y(.045+rng()*.045)),.2);
@@ -196,14 +226,14 @@ function paintChristmas(){
  const cx=Math.round(X(.51)),cy=Math.round(Y(.90)),h=Math.round(Y(.43));
  tree(cx,cy,h,.3);
  for(let r=5;r<h-1;r+=6){
-   const half=Math.max(1,Math.floor(r*.46));
+   const half=Math.max(1,firSpan(r,h)-1);
    for(let dx=-half;dx<=half;dx++){
      const yy=cy-h+r+Math.sin((dx+half)/(half*2)*Math.PI)*1.8;
      if(dx%2===0)decorations.push({x:cx+dx,y:yy,c:hash(dx,r)>.72?'o':'*',color:hash(dx,r)>.86?'#e3988d':hash(dx,r)>.75?'#acc79c':'#f8d597'});
    }
  }
  for(let i=0;i<40;i++){
-   const r=6+hash(i,75)*(h-8),dx=(hash(i,76)*2-1)*r*.39;
+   const r=6+hash(i,75)*(h-8),dx=(hash(i,76)*2-1)*Math.max(1,firSpan(Math.round(r),h)-1);
    if(hash(i,77)>.45)decorations.push({x:cx+dx,y:cy-h+r,c:'o',color:i%4===0?'#d99788':'#dfbc76'});
  }
  const star=['   .   ',' .\\|/. ',' --*-- '," '/|\\' ",'   \'   '];
@@ -241,17 +271,20 @@ function paintOverlook(){
      put(x,y,shore<1.09?'_':hash(x,y)>.78?'_':pick('.,`:-'),blend(pal.shade,pal.snow,shore<1.09?.8:.44+wave*.09));
    }
  }
- // Irregular forest edges climb the enclosing slopes rather than forming rows.
+ // Paint complete firs back-to-front so overlapping crowns keep a readable silhouette.
+ rng=random(settings.seed+':overlook-layout');
+ const forest:{x:number;y:number;h:number;depth:number}[]=[];
  for(let i=0;i<145;i++){
    const nx=rng(),base=overlookFloor(nx),ny=base+rng()*.21;
    if(nx>.23&&nx<.82||lakeMetric(nx,ny)<1.10)continue;
-   tree(Math.round(X(nx)),Math.round(Y(ny)),Math.round(Y(.025+(ny-.46)*.18+rng()*.04)),.45);
+   forest.push({x:X(nx),y:Y(ny),h:Y(.025+(ny-.46)*.18+rng()*.04),depth:.45});
  }
  for(let i=0;i<55;i++){
    const nx=.22+rng()*.60,ny=overlookFloor(nx)+rng()*.022;
-   tree(Math.round(X(nx)),Math.round(Y(ny)),Math.max(3,Math.round(Y(.023+rng()*.02))),.1);
+   forest.push({x:X(nx),y:Y(ny),h:Math.max(3,Y(.023+rng()*.02)),depth:.1});
  }
- const plaza={x:.451,y:.607},church={x:.305,y:.708,w:.071,h:.060};
+ forest.sort((a,b)=>a.y-b.y).forEach(f=>tree(f.x,f.y,f.h,f.depth));
+ const church={x:.305,y:.708,w:.071,h:.060};
  type Plot={x:number;y:number;w:number;h:number;pitch:number};
  const plots:Plot[]=[];
  const clusters=[[.48,.535,.20,.052],[.295,.662,.075,.11],[.715,.571,.086,.066],[.35,.79,.055,.045],[.37,.823,.055,.033],[.822,.632,.025,.035]];
@@ -262,7 +295,7 @@ function paintOverlook(){
    const w=.023+(ny-.46)*.070+rng()*.012,h=.019+(ny-.46)*.035+rng()*.012;
    if(nx<.22||nx+w>.81||ny<overlookFloor(nx)+.023||ny>.84)continue;
    if([nx,nx+w*.5,nx+w].some(x=>lakeMetric(x,ny+.009)<1.12))continue;
-   if(Math.hypot((nx+w*.5-plaza.x)/.112,(ny-plaza.y)/.068)<1)continue;
+   if(Math.hypot((nx+w*.5-.48)/.147,(ny-.59)/.105)<1)continue;
    if(nx<church.x+church.w+.018&&nx+w>church.x-.018&&ny>church.y-.13&&ny<church.y+.028)continue;
    if(plots.some(p=>Math.abs(nx+w/2-p.x-p.w/2)<(w+p.w)*.52&&Math.abs(ny-p.y)<(h+p.h)*.56+.007))continue;
    plots.push({x:nx,y:ny,w,h,pitch:.22+rng()*.13});
@@ -296,15 +329,9 @@ function paintOverlook(){
  text(tx-1,ty-th+3,'/\\','#f7cf8d');text(tx-1,ty-th+4,'|+|','#f7cf8d');
  text(tx-1,ty-th-8,'-+-',rgb(pal.snow));put(tx,ty-th-7,'|',rgb(pal.snow));
  decorations.push({x:tx,y:ty-th-8,c:'+',color:'#ffe1a0',fixed:true});
- // A small lakeside market winds around its Christmas tree, not a rectangular grid.
- for(let i=0;i<8;i++){
-   const angle=i/8*Math.PI*2+(rng()-.5)*.16,w=.028+rng()*.008;
-   const x=plaza.x+Math.cos(angle)*.080-w*.5,y=plaza.y+Math.sin(angle)*.027;
-   marketStall(x,y,w,.021+rng()*.006);
- }
- decoratedFir(.454,.647,.121);
- garland(.354,.582,.484,.567,.020);garland(.43,.568,.537,.585,.018);
- garland(.368,.63,.532,.624,.020);
+ // Five separate open-front kiosks, with clear paths and no crossing light strings.
+ for(const [x,y,w,h]of [[.383,.565,.042,.026],[.492,.525,.043,.027],[.57,.585,.042,.027],[.385,.662,.046,.029],[.515,.614,.040,.026]])marketStall(x,y,w,h);
+ decoratedFir(.468,.657,.112);
  // Rooftop-to-rooftop strings follow the irregular neighborhood clusters.
  for(let i=0;i<plots.length;i+=3){
    const p=plots[i],choices=plots.filter(q=>q.x>p.x+p.w&&q.x-p.x<.12&&Math.abs(q.y-p.y)<.05);
@@ -315,9 +342,6 @@ function paintOverlook(){
  }
  for(const [x,y]of [[.365,.648],[.55,.627],[.285,.73],[.365,.79],[.74,.615]])lantern(x,y,.026);
  for(const [x,y,h]of [[.26,.59,.055],[.78,.61,.05],[.278,.79,.065]])tree(Math.round(X(x)),Math.round(Y(y)),Math.round(Y(h)),.45);
- // A tiny wooded island gives the lake another scale cue.
- for(let x=Math.round(X(.716));x<X(.744);x++)for(let y=Math.round(Y(.822));y<Y(.836);y++)if(((x-X(.73))/X(.014))**2+((y-Y(.83))/Y(.008))**2<1)put(x,y,'_',blend(pal.snow,pal.water,.25));
- tree(Math.round(X(.73)),Math.round(Y(.831)),Math.round(Y(.038)),.5);
  // Our near cornice, rail and firs are large; the settlement and lake are far below.
  for(let x=0;x<cols;x++){
    const nx=x/cols,edge=Y(.83+.145*Math.sin(nx*Math.PI)+.007*Math.sin(nx*29));
@@ -336,19 +360,31 @@ function paintOverlook(){
 function decoratedFir(nx:number,ny:number,nh:number){
  const x=Math.round(X(nx)),y=Math.round(Y(ny)),h=Math.round(Y(nh));
  tree(x,y,h,.3);
- for(let r=3;r<h;r+=Math.max(3,Math.round(h/7))){
-   const half=Math.max(1,Math.floor(r*.45));
-   for(let dx=-half;dx<=half;dx+=2)decorations.push({x:x+dx,y:y-h+r+Math.sin((dx+half)/(half*2)*Math.PI)*.8,c:hash(dx,r)>.7?'o':'*',color:hash(dx,r)>.84?'#eea494':'#ffdaa0'});
+ for(let r=3;r<h;r+=Math.max(4,Math.round(h/6))){
+   const half=Math.max(1,firSpan(r,h)-1);
+   for(let dx=-half;dx<=half;dx+=3)decorations.push({x:x+dx,y:y-h+r+Math.sin((dx+half)/(half*2)*Math.PI)*.8,c:hash(dx,r)>.7?'o':'*',color:hash(dx,r)>.84?'#eea494':'#ffdaa0'});
  }
  for(const [dx,dy,c]of [[0,-2,'|'],[-1,-1,'-'],[0,-1,'*'],[1,-1,'-'],[0,0,'|']] as const)decorations.push({x:x+dx,y:y-h+dy,c,color:'#ffe8b1',fixed:true});
 }
 function marketStall(nx:number,ny:number,nw:number,nh=.062){
- const x=Math.round(X(nx)),y=Math.round(Y(ny)),w=Math.round(X(nw)),h=Math.round(Y(nh));
- cabin(x,y,w,h);
- // Muted cranberry-and-ivory canvas over the little market counters.
- for(let k=0;k<w;k++)text(x+k,y-h+1,'v',k%4<2?'#b38387':rgb(pal.snow));
- for(let k=2;k<w-2;k+=4){put(x+k,y-1,'o','#c4a56d');put(x+k,y-2,'^','#879b86');}
- text(x,y,'='.repeat(w),blend([159,120,94],pal.shade,.3));
+ const x=Math.round(X(nx)),y=Math.round(Y(ny)),w=Math.round(X(nw)),h=Math.max(3,Math.round(Y(Math.max(.044,nh))));
+ const roof=Math.max(2,Math.round(w*.15)),eave=y-h;
+ const wood=blend([135,98,75],pal.shade,.20),snow=blend(pal.snow,pal.shade,.12);
+ // A low snow-covered canopy, an open dark interior, two posts, and a broad counter.
+ for(let r=0;r<roof;r++){
+   const half=Math.round((w/2+1)*(r+1)/roof);
+   for(let dx=-half;dx<=half;dx++)put(x+w/2+dx,eave-roof+r,dx===-half?'/':dx===half?'\\':'_',snow);
+ }
+ text(x-1,eave,'_'.repeat(w+3),snow);
+ for(let yy=eave+1;yy<y;yy++)for(let xx=x;xx<=x+w;xx++){
+   if(xx>=0&&xx<cols&&yy>=0&&yy<rows)grid[yy*cols+xx]=undefined;
+   if(xx===x||xx===x+w)put(xx,yy,'|',wood);
+ }
+ for(let k=0;k<=w;k++)put(x+k,eave+1,'v',k%4<2?'#bc8991':snow);
+ text(x,y-1,'='.repeat(w+1),wood);text(x,y,'_'.repeat(w+1),wood);
+ for(let k=3;k<w-2;k+=4)put(x+k,y-2,k%2?'^':':',k%3?'#adbc99':'#d4ae79');
+ const windows:[number,number][]=[[x+Math.round(w*.25),eave+2],[x+Math.round(w*.75),eave+2]];
+ cabins.push({x,y,w,h,roof,chimney:x,windows,market:true});
 }
 function lantern(nx:number,ny:number,nh=.055){
  const x=Math.round(X(nx)),y=Math.round(Y(ny)),h=Math.round(Y(nh));
@@ -361,14 +397,14 @@ function garland(x1:number,y1:number,x2:number,y2:number,sag:number){
  for(let i=0;i<=length;i++){
    const t=i/length,x=X(x1)+i,y=Y(y1+(y2-y1)*t+Math.sin(t*Math.PI)*sag);
    put(x,y,'~',blend(pal.pine,pal.snow,.25));
-   if(i%3===0)decorations.push({x,y:y+.3,c:'o',color:i%9===0?'#d69b91':'#f4ce91'});
+   if(i%(settings.scene==='overlook'?5:3)===0)decorations.push({x,y:y+.3,c:'o',color:i%9===0?'#d69b91':'#f4ce91'});
  }
 }
 function generate(){
- palette();rng=random(settings.seed);grid=new Array(cols*rows);skyline=new Array(cols).fill(rows);cabins=[];decorations=[];lanterns=[];
+ palette();rng=random(settings.seed);grid=new Array(cols*rows);skyline=new Array(cols).fill(rows);cabins=[];decorations=[];lanterns=[];firs=[];
  // The sky itself is a field of colored type, never a painted gradient.
  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
- const f=y/rows; if(rng()<.3+pal.dusk*.35)put(x,y,pick('..,`'),blend(pal.sky,pal.horizon,Math.min(1,f*1.8)*(.40+pal.dusk*.5)));
+ const f=y/rows,roll=rng(),char=pick('..,`'); if(roll<.3+pal.dusk*.35)put(x,y,char,blend(pal.sky,pal.horizon,Math.min(1,f*1.8)*(.40+pal.dusk*.5)));
  }
  if(settings.scene === 'overlook') {
  mountain([[.02,.30,1.4],[.22,.20,1.6],[.43,.28,1.4],[.66,.19,1.6],[.88,.27,1.6]],.51,0);
@@ -392,33 +428,34 @@ function generate(){
 }
 function glyph(x:number,y:number,c:string,color:string,alpha=1){ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fillText(c,(x+.5)*cw,(y+.5)*ch);}
 /** Each cached glow is made solely from individual ASCII characters. */
-function lightStamp(c:string,color:string,gain:number){
- const level=Math.round(gain*10)/10,key=`${c}:${color}:${level}`;
+function lightStamp(c:string,color:string,gain:number,compact=false){
+ const level=Math.round(gain*10)/10,key=`${c}:${color}:${level}:${compact}`;
  const cached=lightAtlas.get(key);if(cached)return cached;
  const stamp=document.createElement('canvas');stamp.width=Math.ceil(cw*5);stamp.height=Math.ceil(ch*3.5);
  const g=stamp.getContext('2d')!;g.font=`bold ${font}px "Courier New",monospace`;g.textAlign='center';g.textBaseline='middle';
  const ink=(x:number,y:number,char:string,tint:string,alpha:number)=>{g.fillStyle=tint;g.globalAlpha=Math.min(1,alpha);g.fillText(char,stamp.width/2+x*cw,stamp.height/2+y*ch);};
  const radiant=c==='o'||c==='*';
- if(radiant){
+ if(radiant&&!compact){
    for(const sign of [-1,1]){
      ink(sign*1.65,0,'.',color,.20*level);ink(sign*1.05,0,'-',color,.40*level);
      ink(0,sign*.72,sign<0?"'":'.',color,.30*level);
      ink(sign*.9,-.42,'.',color,.23*level);ink(sign*.9,.42,'.',color,.23*level);
    }
  }
- const core=c==='o'?'@':c;
- if(radiant)g.font=`bold ${font*(1+.13*level)}px "Courier New",monospace`;
+ if(radiant&&compact){ink(-.6,0,'.',color,.16*level);ink(.6,0,'.',color,.16*level);}
+ const core=c==='o'?(compact?'*':'@'):c;
+ if(radiant&&!compact)g.font=`bold ${font*(1+.13*level)}px "Courier New",monospace`;
  ink(0,0,core,color,1);g.globalCompositeOperation='lighter';
  ink(0,0,core,color,.5*level);ink(0,0,'.','#fff1cf',.36*level);
  if(lightAtlas.size>=96)lightAtlas.delete(lightAtlas.keys().next().value!);
  lightAtlas.set(key,stamp);return stamp;
 }
-function festiveLight(x:number,y:number,c:string,color:string,t:number,id:number,strength:number,blink=true){
+function festiveLight(x:number,y:number,c:string,color:string,t:number,id:number,strength:number,blink=true,compact=settings.scene==='overlook'){
  const phase=(t/(6+hash(id,71)*7)+hash(id,72))%1;
  const dip=blink&&hash(id,73)>.35?smooth(.57,.66,phase)*(1-smooth(.76,.88,phase)):0;
  const pulse=(.96+.04*Math.sin(t*.7+id))*(1-.78*dip);
  const gain=1.75+Math.max(0,settings.christmasLights-1)*1.5;
- const stamp=lightStamp(c,color,gain);
+ const stamp=lightStamp(c,color,gain,compact);
  ctx.globalAlpha=Math.min(1,strength)*pulse;
  ctx.drawImage(stamp,(x+.5)*cw-stamp.width/2,(y+.5)*ch-stamp.height/2);
 }
@@ -457,13 +494,13 @@ function overlay(t:number){
  // Amber windows breathe independently; small light pools are also type.
  for(const [i,c] of cabins.entries()){
  const warm=1-pal.day*.72; const f=.82+.10*Math.sin(t*1.2+i*7)+.04*Math.sin(t*3.1+i);
- for(const [x,y] of c.windows)glyph(x,y,'#',blend([183,131,74],[255,228,171],f),warm);
+ for(const [x,y] of c.windows)glyph(x,y,c.market?'*':'#',blend([183,131,74],[255,228,171],f),warm);
  const amount=settings.christmasLights;
- if(amount>0){for(let k=1;k<c.w;k+=3){if(hash(k,i+91)>amount)continue;const color=hash(k,i+81)>.8?'#efa89b':hash(k,i+81)>.65?'#b7dfb8':'#ffdc9e';festiveLight(c.x+k,c.y-c.h+.5,'o',color,t,1000+i*97+k,(.6+.4*amount)*(1-pal.day*.48));}}
+ if(amount>0){for(let k=2;k<c.w;k+=(settings.scene==='overlook'||c.market?5:3)){if(hash(k,i+91)>amount)continue;const color=hash(k,i+81)>.8?'#efa89b':hash(k,i+81)>.65?'#b7dfb8':'#ffdc9e';festiveLight(c.x+k,c.y-c.h+.5,'o',color,t,1000+i*97+k,(.6+.4*amount)*(1-pal.day*.48),true,settings.scene==='overlook'||!!c.market);}}
 
- for(let k=0;k<18;k++){const x=c.x+c.w*.5+(hash(k,i)-.5)*c.w*1.6,y=c.y+1+hash(k,i+9)*3;glyph(x,y,k%3===0?'_':'.','#d6a96a',warm*.25);}
+ for(let k=0;k<(c.market?6:18);k++){const x=c.x+c.w*.5+(hash(k,i)-.5)*c.w*1.6,y=c.y+1+hash(k,i+9)*3;glyph(x,y,k%3===0?'_':'.','#d6a96a',warm*.25);}
  const wind=Math.sin(t/85)*.65+Math.sin(t/37)*.2;
- for(let k=0;k<15;k++){
+ if(!c.market)for(let k=0;k<15;k++){
  const age=((t*.6+k/15*12)%12),x=c.chimney+Math.sin(age*.7+i)*.6+age*wind,y=c.y-c.h-c.roof-age*.8;
  skyOrSmoke(x,y,age<4?'~':age<8?':':'.',blend(pal.snow,pal.far,.42),(1-age/12)*.45);
  }
@@ -537,4 +574,4 @@ addEventListener('resize',resize);
 resize();requestAnimationFrame(tick);
 void preferences.start().then(() => { if(location.pathname === '/settings' || new URLSearchParams(location.search).has('settings')) panel.open(); });
 // Explicit deterministic preview controls for visual QA; never visible in normal operation.
-if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{waterAt:(x:number,y:number)=>settings.scene==='overlook'&&lakeMetric(x,y)<1,setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,lightCache:lightAtlas.size,decorations:decorations.length,buildings:cabins.map(({x,y,w,h,roof})=>({x,y,w,h,roof})),settings:{...settings}})}});
+if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{waterAt:(x:number,y:number)=>settings.scene==='overlook'&&lakeMetric(x,y)<1,setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,lightCache:lightAtlas.size,decorations:decorations.length,buildings:cabins.map(({x,y,w,h,roof,market})=>({x,y,w,h,roof,market:!!market})),trees:firs.map(f=>({...f})),settings:{...settings}})}});
