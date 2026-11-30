@@ -2,6 +2,16 @@
 
 Local checks on 30 November 2026 used automated headed Chrome. Browser key events approximate a TV remote; physical remote behavior and a physical-TV endurance run remain unverified.
 
+## Lakeside mountain overlook and stronger lights (1.2)
+
+Rebuilt the new scene after visual review rejected a regular arrangement of houses. **Scenery 4 · Mountain overlook** now uses seeded clusters and rejection sampling around an irregular frozen lake. House footprints, roof sizes and roof pitches vary. Winding lanes connect the clusters; a church has a separate nave, steeple, illuminated belfry and cross. Eight small market stalls form a local clearing around a Christmas tree. Forested mountain flanks enclose the basin, and a close snowy ridge establishes the high viewpoint.
+
+The lake has a clear shoreline, dark ice, cracks, a small wooded island, broken window reflections and moonlight. House-footprint checks passed for two different seeds and the 240/340/440 character densities. Changing the seed changed building placement. The earlier grid-based draft was discarded.
+
+Lighting is stronger at the existing 100% preference and the slider now extends to 200%. Wider ASCII glints and larger luminous cores are cached as text-only stamps, with a maximum of 96 entries. The full moon now has a brighter sunlit face, shaded craters and a cooler limb. Inspected midnight, sunrise, daylight and blue hour. A short 4K sample with the 200% boost measured approximately 29.99 fps on the development machine.
+
+The persistence integration test now saves the new `overlook` scene and a 165% lighting preference, restarts with changed environment defaults, and verifies both remain intact. Existing defaults and the saved-file schema are unchanged.
+
 ## Brighter, blinking lights (1.1.1)
 
 Inspected brighter roof lights, tree lights, garlands, steady lanterns and warmer cabin windows in both scenes. Glow is built from individual ASCII glints and additive glyph cores rather than raster shadows. Bulbs have independent smooth dim/bright cycles of 6–13 seconds; the tree-top star and lanterns do not share those blink dips.

@@ -1,4 +1,4 @@
-export type Scene = 'alpine' | 'christmas';
+export type Scene = 'alpine' | 'christmas' | 'overlook';
 export type Settings = {
   density: number; brightness: number; motion: number; snow: number;
   christmasLights: number; scene: Scene; clock: string; seed: string;
@@ -23,8 +23,8 @@ export function validatePatch(input: unknown): Partial<Settings> {
       case 'brightness': valid = finiteBetween(value, 15, 120); break;
       case 'motion': valid = finiteBetween(value, 0, 1); break;
       case 'snow': valid = finiteBetween(value, 0, 2); break;
-      case 'christmasLights': valid = finiteBetween(value, 0, 1); break;
-      case 'scene': valid = value === 'alpine' || value === 'christmas'; break;
+      case 'christmasLights': valid = finiteBetween(value, 0, 2); break;
+      case 'scene': valid = value === 'alpine' || value === 'christmas' || value === 'overlook'; break;
       case 'clock': valid = typeof value === 'string' && (value === 'local' || (value.trim() !== '' && finiteBetween(Number(value), 0, 24))); break;
       case 'seed': valid = typeof value === 'string' && value.length <= 40; break;
       case 'seasonal': case 'shift': valid = typeof value === 'boolean'; break;

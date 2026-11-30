@@ -4,9 +4,11 @@ A silent, living winter landscape drawn entirely with individually colored ASCII
 
 ![Moonlit alpine valley](previews/moonlit-1080p.png)
 
-Choose between **Alpine valley**, with a winding frozen river, and **Christmas village**, a closer village square with a decorated fir, market stalls, garlands, lanterns and gifts.
+Choose **Alpine valley**, **Christmas village**, or **Scenery 4 · Mountain overlook**. The overlook looks down from a snowy ridge at an irregular lakeside settlement: clustered chalets, winding lanes, a church with a bell tower, a small Christmas market, and warm lights reflected across frozen water. Steep mountains and forests enclose the lake. House positions, roof sizes and roof pitches vary with the landscape seed.
 
 ![Christmas village](previews/christmas-1080p.png)
+
+![Mountain overlook and lakeside village](previews/overlook-1080p.png)
 
 ## Quick start
 
@@ -35,11 +37,11 @@ Keyboard shortcuts remain available: **S** or **Enter** for settings, **F** for 
 
 ## Sliders and phone control
 
-Sliders control snowfall (0–200%), brightness (15–120%), Christmas lights (0–100%) and animation speed (0–100%, including Still). Scene and lighting presets work with left/right remote buttons. More options includes character detail, the landscape seed, sleigh visits, screen shifting and fullscreen.
+Sliders control snowfall (0–200%), brightness (15–120%), Christmas lights (0–200%) and animation speed (0–100%, including Still). Scene and lighting presets work with left/right remote buttons. More options includes character detail, the landscape seed, sleigh visits, screen shifting and fullscreen.
 
 Open `http://YOUR-SERVER-IP:8080/settings` on a phone or another computer. The controller changes the same saved settings as the television. Other open screens pick up changes within approximately four seconds. Each TV still uses its own local clock when Follow local time is selected.
 
-The Christmas lights slider controls tree decorations, festive garlands and roof lights. Bright ASCII cores and tiny character glints give them a warm glow, while individual bulbs gently blink on staggered 6–13 second cycles. The tree-top star and lanterns remain steadier; Still mode and pause freeze the light animation. Everyday cabin windows and lanterns keep their warm glow even when Christmas decorations are turned off.
+The Christmas lights slider controls tree decorations, festive garlands and roof lights. The normal 100% setting has a stronger luminous core; 100–200% adds extra glow without changing your saved base preference. Bright ASCII cores and larger character glints give them a warm glow, while individual bulbs gently blink on staggered 6–13 second cycles. The tree-top star and lanterns remain steadier; Still mode and pause freeze the light animation. Everyday cabin windows and lanterns keep their warm glow even when Christmas decorations are turned off.
 
 ## Settings that survive upgrades
 
@@ -109,7 +111,9 @@ Tests cover persistence across restarts/upgrades, older settings, concurrent con
 
 ## Rendering and lighting
 
-The fixed 16:9 composition supports 1080p and 4K, with letterboxing on other shapes. Drawing resolution follows device pixel ratio and is capped at 3840×2160. Character detail selects 240, 340 or 440 columns. The static scenery is cached, effects are bounded, animation is capped at 30 fps, hidden tabs skip drawing, and Still/paused scenes avoid identical repaints.
+The full moon has a bright, softly sunlit face, a cooler limb, and shaded craters. Its light and halo are also made of ASCII characters.
+
+The fixed 16:9 composition supports 1080p and 4K, with letterboxing on other shapes. Drawing resolution follows device pixel ratio and is capped at 3840×2160. Character detail selects 240, 340 or 440 columns. Static scenery and text-only light glows are cached (at most 96 glow stamps), effects are bounded, animation is capped at 30 fps, hidden tabs skip drawing, and Still/paused scenes avoid identical repaints.
 
 Local lighting follows a gradual artistic winter timetable: sunrise around 07:00, sunset around 17:00, then blue hour and moonlight. It is not location-based astronomy. Check the TV's clock/timezone or choose a fixed preset.
 

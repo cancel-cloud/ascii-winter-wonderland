@@ -4,10 +4,10 @@
 <button id="settings-launcher" aria-label="Open settings">[ settings ]</button>
 <dialog id="settings" aria-labelledby="settings-title"><form method="dialog">
 <header><h1 id="settings-title">A little winter</h1><button class="close" aria-label="Close settings" data-remote>&times;</button></header>
-<div class="setting"><label for="scene">Scenery</label><select id="scene" data-remote><option value="alpine">Alpine valley</option><option value="christmas">Christmas village</option></select></div>
+<div class="setting scenery"><label for="scene">Scenery</label><select id="scene" data-remote><option value="alpine">Alpine valley</option><option value="christmas">Christmas village</option><option value="overlook">4 · Mountain overlook</option></select></div>
 <div class="setting slider"><div><label for="snow">Snowfall</label><output id="snow-value" for="snow"></output></div><input id="snow" type="range" min="0" max="200" step="5" data-remote></div>
 <div class="setting slider"><div><label for="brightness">Brightness</label><output id="brightness-value" for="brightness"></output></div><input id="brightness" type="range" min="15" max="120" step="5" data-remote></div>
-<div class="setting slider"><div><label for="christmasLights">Christmas lights</label><output id="christmasLights-value" for="christmasLights"></output></div><input id="christmasLights" type="range" min="0" max="100" step="5" data-remote></div>
+<div class="setting slider"><div><label for="christmasLights">Christmas lights</label><output id="christmasLights-value" for="christmasLights"></output></div><input id="christmasLights" type="range" min="0" max="200" step="5" data-remote></div>
 <div class="setting slider"><div><label for="motion">Animation</label><output id="motion-value" for="motion"></output></div><input id="motion" type="range" min="0" max="100" step="5" data-remote></div>
 <div class="setting"><label for="clock">Time of day</label><select id="clock" data-remote><option value="local">Follow local time</option><option value="0">Midnight</option><option value="6.5">Sunrise</option><option value="12">Daylight</option><option value="17">Sunset</option><option value="18.5">Blue hour</option></select></div>
 <details id="more"><summary data-remote>More options</summary>

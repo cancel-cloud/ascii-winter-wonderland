@@ -6,16 +6,17 @@ import { controls } from './controls';
 type RGB = [number, number, number];
 type Cell = { c: string; color: string };
 type Bulb = { x: number; y: number; c: string; color: string; fixed?: boolean };
-type Cabin = { x: number; y: number; w: number; h: number; chimney: number; windows: [number, number][] };
+type Cabin = { x: number; y: number; w: number; h: number; roof: number; chimney: number; windows: [number, number][] };
 let settings: Settings = localPreferences();
 const canvas = document.querySelector<HTMLCanvasElement>('#world')!;
 const ctx = canvas.getContext('2d', { alpha: false })!;
 const base = document.createElement('canvas');
 const bctx = base.getContext('2d')!;
 let cols=340, rows=115, cw=1, ch=1, font=1, grid: (Cell|undefined)[] = [], skyline: number[] = [], cabins: Cabin[] = [];
-let decorations: Bulb[] = [], lanterns: [number, number][] = [];
+let decorations: Bulb[] = [], lanterns: [number, number, number][] = [];
 let rng: ()=>number, sim=0, last=0, lastDraw=0, paletteMinute='', paused=false, dirty=true, forceDraw=true;
 let width=1920, height=1080;
+const lightAtlas = new Map<string, HTMLCanvasElement>();
 function random(seed: string) { let a=2166136261; for(const c of seed) a=Math.imul(a^c.charCodeAt(0),16777619); return ()=>{ a+=0x6D2B79F5; let t=Math.imul(a^a>>>15,1|a); t^=t+Math.imul(t^t>>>7,61|t); return ((t^t>>>14)>>>0)/4294967296; }; }
 const hash=(x:number,y:number)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5453; return v-Math.floor(v); };
 const mix=(a:RGB,b:RGB,t:number):RGB=>a.map((v,i)=>Math.round(v+(b[i]-v)*Math.min(1,Math.max(0,t)))) as RGB;
@@ -84,8 +85,8 @@ function tree(x:number,y:number,h:number,depth:number){
  }
  text(x-1,y,'|||',trunk);put(x,y+1,'|',trunk);
 }
-function cabin(x:number,y:number,w:number,h:number){
- const roof=Math.round(w*.28), start=y-h; const windows:[number,number][]=[];
+function cabin(x:number,y:number,w:number,h:number,pitch=.28){
+ const roof=Math.round(w*pitch), start=y-h; const windows:[number,number][]=[];
  const dark=blend([64,49,47],pal.rock,.35), wood=blend([133,98,78],pal.shade,.25);
  for(let r=0;r<roof;r++){
  const half=Math.round(w/2*r/roof);
@@ -103,7 +104,7 @@ function cabin(x:number,y:number,w:number,h:number){
  text(x+Math.round(w*.44),y-2,'| |',dark); text(x+Math.round(w*.44),y-1,'|.|',dark);
  const cx=x+Math.round(w*.75);for(let yy=start-roof+1;yy<start-roof+5;yy++)text(cx,yy,'H',wood);
  text(cx-1,start-roof,'___',rgb(pal.snow));
- cabins.push({x,y,w,h,chimney:cx,windows});
+ cabins.push({x,y,w,h,roof,chimney:cx,windows});
 }
 function paintAlpine(){
  // Undulating snowfields and a receding, winding ribbon of ice.
@@ -217,22 +218,146 @@ function paintChristmas(){
  // Framing trees and snowbanks keep the square intimate.
  for(const [x,y,h]of [[.015,.98,.32],[.08,1.06,.30],[.92,1.02,.29],[.99,.94,.32]])tree(Math.round(X(x)),Math.round(Y(y)),Math.round(Y(h)),.8);
 }
-function marketStall(nx:number,ny:number,nw:number){
- const x=Math.round(X(nx)),y=Math.round(Y(ny)),w=Math.round(X(nw)),h=Math.round(Y(.062));
+
+
+function overlookFloor(nx:number){return .465+.36*(Math.abs(nx-.53)/.53)**1.8;}
+function lakeMetric(nx:number,ny:number){
+ const x=(nx-.64)/.235,y=(ny-.765)/.142,angle=Math.atan2(y,x);
+ return Math.hypot(x,y)/(1+.065*Math.sin(angle*5+.4)+.035*Math.sin(angle*9));
+}
+/** Scenery 4: an organically settled lakeshore seen from a high alpine ridge. */
+function paintOverlook(){
+ for(let x=0;x<cols;x++)for(let y=Math.round(Y(overlookFloor(x/cols)));y<rows;y++){
+   const nx=x/cols,ny=y/rows,shore=lakeMetric(nx,ny),water=shore<1;
+   if(water){
+     // Quiet, dark ice is essential negative space; remove the mountains behind it.
+     grid[y*cols+x]=undefined;
+     const glint=Math.sin(y*.62+x*.048)*.5+.5;
+     if(hash(x,y)>.56)put(x,y,pick('_--~'),blend(pal.water,pal.snow,.06+glint*.20));
+     if(Math.abs(Math.sin(x*.075+y*.19))<.065&&hash(x,y)>.55)put(x,y,pick('_/\\'),blend(pal.water,pal.snow,.38));
+     if(shore>.975)put(x,y,'_',blend(pal.snow,pal.water,.18));
+   }else{
+     const wave=Math.sin(y*.12+x*.016)+Math.sin(y*.28-x*.012)*.45;
+     put(x,y,shore<1.09?'_':hash(x,y)>.78?'_':pick('.,`:-'),blend(pal.shade,pal.snow,shore<1.09?.8:.44+wave*.09));
+   }
+ }
+ // Irregular forest edges climb the enclosing slopes rather than forming rows.
+ for(let i=0;i<145;i++){
+   const nx=rng(),base=overlookFloor(nx),ny=base+rng()*.21;
+   if(nx>.23&&nx<.82||lakeMetric(nx,ny)<1.10)continue;
+   tree(Math.round(X(nx)),Math.round(Y(ny)),Math.round(Y(.025+(ny-.46)*.18+rng()*.04)),.45);
+ }
+ for(let i=0;i<55;i++){
+   const nx=.22+rng()*.60,ny=overlookFloor(nx)+rng()*.022;
+   tree(Math.round(X(nx)),Math.round(Y(ny)),Math.max(3,Math.round(Y(.023+rng()*.02))),.1);
+ }
+ const plaza={x:.451,y:.607},church={x:.305,y:.708,w:.071,h:.060};
+ type Plot={x:number;y:number;w:number;h:number;pitch:number};
+ const plots:Plot[]=[];
+ const clusters=[[.48,.535,.20,.052],[.295,.662,.075,.11],[.715,.571,.086,.066],[.35,.79,.055,.045],[.37,.823,.055,.033],[.822,.632,.025,.035]];
+ // Seeded rejection sampling: varied clusters, varied roof sizes, and breathing room.
+ for(let attempt=0;attempt<2200&&plots.length<31;attempt++){
+   const cluster=clusters[Math.floor(rng()*clusters.length)],angle=rng()*Math.PI*2,r=Math.sqrt(rng());
+   const nx=cluster[0]+Math.cos(angle)*r*cluster[2],ny=cluster[1]+Math.sin(angle)*r*cluster[3];
+   const w=.023+(ny-.46)*.070+rng()*.012,h=.019+(ny-.46)*.035+rng()*.012;
+   if(nx<.22||nx+w>.81||ny<overlookFloor(nx)+.023||ny>.84)continue;
+   if([nx,nx+w*.5,nx+w].some(x=>lakeMetric(x,ny+.009)<1.12))continue;
+   if(Math.hypot((nx+w*.5-plaza.x)/.112,(ny-plaza.y)/.068)<1)continue;
+   if(nx<church.x+church.w+.018&&nx+w>church.x-.018&&ny>church.y-.13&&ny<church.y+.028)continue;
+   if(plots.some(p=>Math.abs(nx+w/2-p.x-p.w/2)<(w+p.w)*.52&&Math.abs(ny-p.y)<(h+p.h)*.56+.007))continue;
+   plots.push({x:nx,y:ny,w,h,pitch:.22+rng()*.13});
+ }
+ const spine=[[.22,.90],[.285,.79],[.285,.71],[.33,.645],[.375,.58],[.46,.552],[.59,.55],[.71,.582],[.79,.638]];
+ const lanePoints:{x:number;y:number}[]=[];
+ const lane=(x1:number,y1:number,x2:number,y2:number,wide=false)=>{
+   const count=Math.max(4,Math.ceil(Math.hypot((x2-x1)*cols,(y2-y1)*rows)));
+   for(let k=0;k<=count;k++){
+     const t=k/count,x=x1+(x2-x1)*t+Math.sin(t*Math.PI)*.007,y=y1+(y2-y1)*t;
+     if(lakeMetric(x,y)<1.045)continue;
+     text(X(x),Y(y),wide?'_.._':'..',blend(pal.snow,pal.shade,.18));lanePoints.push({x,y});
+   }
+ };
+ for(let i=1;i<spine.length;i++)lane(...spine[i-1] as [number,number],...spine[i] as [number,number],true);
+ const roads=[...lanePoints];
+ for(const p of plots){
+   const x=p.x+p.w*.5,y=p.y+.008;
+   const nearest=roads.reduce((a,b)=>(a.x-x)**2*2+(a.y-y)**2<(b.x-x)**2*2+(b.y-y)**2?a:b);
+   lane(x,y,nearest.x,nearest.y);
+ }
+ plots.sort((a,b)=>a.y-b.y);
+ for(const p of plots)cabin(Math.round(X(p.x)),Math.round(Y(p.y)),Math.round(X(p.w)),Math.max(3,Math.round(Y(p.h))),p.pitch);
+ // A nave, steep bell tower, lit belfry and cross make the church unmistakable.
+ cabin(Math.round(X(church.x)),Math.round(Y(church.y)),Math.round(X(church.w)),Math.round(Y(church.h)),.24);
+ const tx=Math.round(X(church.x+.017)),ty=Math.round(Y(church.y-.026)),th=Math.round(Y(.134)),half=2;
+ for(let y=ty-th;y<=ty;y++)text(tx-half,y,'|:::|',blend([154,134,118],pal.rock,.40));
+ for(let r=0;r<6;r++){
+   const w=Math.round(r*half/6);for(let dx=-w;dx<=w;dx++)put(tx+dx,ty-th-6+r,dx<0?'/':'\\',rgb(pal.snow));
+ }
+ text(tx-1,ty-th+3,'/\\','#f7cf8d');text(tx-1,ty-th+4,'|+|','#f7cf8d');
+ text(tx-1,ty-th-8,'-+-',rgb(pal.snow));put(tx,ty-th-7,'|',rgb(pal.snow));
+ decorations.push({x:tx,y:ty-th-8,c:'+',color:'#ffe1a0',fixed:true});
+ // A small lakeside market winds around its Christmas tree, not a rectangular grid.
+ for(let i=0;i<8;i++){
+   const angle=i/8*Math.PI*2+(rng()-.5)*.16,w=.028+rng()*.008;
+   const x=plaza.x+Math.cos(angle)*.080-w*.5,y=plaza.y+Math.sin(angle)*.027;
+   marketStall(x,y,w,.021+rng()*.006);
+ }
+ decoratedFir(.454,.647,.121);
+ garland(.354,.582,.484,.567,.020);garland(.43,.568,.537,.585,.018);
+ garland(.368,.63,.532,.624,.020);
+ // Rooftop-to-rooftop strings follow the irregular neighborhood clusters.
+ for(let i=0;i<plots.length;i+=3){
+   const p=plots[i],choices=plots.filter(q=>q.x>p.x+p.w&&q.x-p.x<.12&&Math.abs(q.y-p.y)<.05);
+   if(!choices.length)continue;
+   const q=choices[0],x1=p.x+p.w*.8,y1=p.y-p.h,x2=q.x+q.w*.2,y2=q.y-q.h;
+   if(lakeMetric((x1+x2)/2,(y1+y2)/2)<1.1)continue;
+   garland(x1,y1,x2,y2,.009);
+ }
+ for(const [x,y]of [[.365,.648],[.55,.627],[.285,.73],[.365,.79],[.74,.615]])lantern(x,y,.026);
+ for(const [x,y,h]of [[.26,.59,.055],[.78,.61,.05],[.278,.79,.065]])tree(Math.round(X(x)),Math.round(Y(y)),Math.round(Y(h)),.45);
+ // A tiny wooded island gives the lake another scale cue.
+ for(let x=Math.round(X(.716));x<X(.744);x++)for(let y=Math.round(Y(.822));y<Y(.836);y++)if(((x-X(.73))/X(.014))**2+((y-Y(.83))/Y(.008))**2<1)put(x,y,'_',blend(pal.snow,pal.water,.25));
+ tree(Math.round(X(.73)),Math.round(Y(.831)),Math.round(Y(.038)),.5);
+ // Our near cornice, rail and firs are large; the settlement and lake are far below.
+ for(let x=0;x<cols;x++){
+   const nx=x/cols,edge=Y(.83+.145*Math.sin(nx*Math.PI)+.007*Math.sin(nx*29));
+   for(let y=Math.ceil(edge);y<rows;y++){
+     const depth=(y-edge)/Math.max(1,rows-edge),rock=hash(x,y)>.84&&depth>.5;
+     put(x,y,rock?pick('/\\:'):pick('___.,'),rock?rgb(pal.rock):blend(pal.snow,pal.shade,.18+depth*.28));
+   }
+   if(x%2===0)put(x,edge,'_',rgb(pal.snow));
+ }
+ for(let i=0;i<12;i++){
+   const x=X(.055+i*.012),y=Y(.87+.06*Math.sin(i/12*Math.PI));
+   text(x,y-1,'_',rgb(pal.snow));text(x,y,'|--',blend([135,110,94],pal.shade,.3));put(x,y+1,'|',rgb(pal.rock));
+ }
+ for(const [x,y,h]of [[.016,.96,.37],[.115,1.09,.28],[.97,.99,.36],[.89,1.10,.26]])tree(Math.round(X(x)),Math.round(Y(y)),Math.round(Y(h)),.85);
+}
+function decoratedFir(nx:number,ny:number,nh:number){
+ const x=Math.round(X(nx)),y=Math.round(Y(ny)),h=Math.round(Y(nh));
+ tree(x,y,h,.3);
+ for(let r=3;r<h;r+=Math.max(3,Math.round(h/7))){
+   const half=Math.max(1,Math.floor(r*.45));
+   for(let dx=-half;dx<=half;dx+=2)decorations.push({x:x+dx,y:y-h+r+Math.sin((dx+half)/(half*2)*Math.PI)*.8,c:hash(dx,r)>.7?'o':'*',color:hash(dx,r)>.84?'#eea494':'#ffdaa0'});
+ }
+ for(const [dx,dy,c]of [[0,-2,'|'],[-1,-1,'-'],[0,-1,'*'],[1,-1,'-'],[0,0,'|']] as const)decorations.push({x:x+dx,y:y-h+dy,c,color:'#ffe8b1',fixed:true});
+}
+function marketStall(nx:number,ny:number,nw:number,nh=.062){
+ const x=Math.round(X(nx)),y=Math.round(Y(ny)),w=Math.round(X(nw)),h=Math.round(Y(nh));
  cabin(x,y,w,h);
  // Muted cranberry-and-ivory canvas over the little market counters.
  for(let k=0;k<w;k++)text(x+k,y-h+1,'v',k%4<2?'#b38387':rgb(pal.snow));
  for(let k=2;k<w-2;k+=4){put(x+k,y-1,'o','#c4a56d');put(x+k,y-2,'^','#879b86');}
  text(x,y,'='.repeat(w),blend([159,120,94],pal.shade,.3));
 }
-function lantern(nx:number,ny:number){
- const x=Math.round(X(nx)),y=Math.round(Y(ny)),h=Math.round(Y(.055));
+function lantern(nx:number,ny:number,nh=.055){
+ const x=Math.round(X(nx)),y=Math.round(Y(ny)),h=Math.round(Y(nh));
  for(let r=0;r<h;r++)put(x,y-r,'|',blend(pal.rock,pal.snow,.35));
  text(x-1,y-h,'[_]',blend(pal.snow,pal.shade,.2));put(x,y-h-1,'^',rgb(pal.snow));
- lanterns.push([x,y-h]);
+ lanterns.push([x,y-h,h]);
 }
 function garland(x1:number,y1:number,x2:number,y2:number,sag:number){
- const length=Math.round(X(x2-x1));
+ const length=Math.round(X(x2-x1));if(length<1)return;
  for(let i=0;i<=length;i++){
    const t=i/length,x=X(x1)+i,y=Y(y1+(y2-y1)*t+Math.sin(t*Math.PI)*sag);
    put(x,y,'~',blend(pal.pine,pal.snow,.25));
@@ -245,7 +370,11 @@ function generate(){
  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
  const f=y/rows; if(rng()<.3+pal.dusk*.35)put(x,y,pick('..,`'),blend(pal.sky,pal.horizon,Math.min(1,f*1.8)*(.40+pal.dusk*.5)));
  }
- if(settings.scene === 'christmas') {
+ if(settings.scene === 'overlook') {
+ mountain([[.02,.30,1.4],[.22,.20,1.6],[.43,.28,1.4],[.66,.19,1.6],[.88,.27,1.6]],.51,0);
+ mountain([[-.04,.40,1.6],[.15,.32,1.4],[.40,.39,1.5],[.71,.31,1.6],[1,.33,1.5]],.55,1);
+ mountain([[-.19,.19,1.20],[1.23,.18,1.25]],.95,2);
+ } else if(settings.scene === 'christmas') {
  mountain([[.05,.26,1.4],[.28,.32,1.5],[.55,.23,1.6],[.77,.29,1.5],[.97,.20,1.4]],.64,0);
  mountain([[-.04,.43,1.5],[.16,.35,1.3],[.40,.43,1.4],[.75,.38,1.5],[1,.32,1.3]],.66,1);
  } else {
@@ -253,7 +382,7 @@ function generate(){
  mountain([[-.03,.39,1.4],[.20,.29,1.3],[.43,.39,1.8],[.68,.275,1.35],[.9,.35,1.6]],.66,1);
  mountain([[-.04,.50,1.4],[.10,.37,1.45],[.31,.46,1.3],[.84,.40,1.3],[1.03,.33,1.3]],.70,2);
  }
- if(settings.scene === 'christmas') paintChristmas(); else paintAlpine();
+ if(settings.scene === 'overlook') paintOverlook(); else if(settings.scene === 'christmas') paintChristmas(); else paintAlpine();
  bctx.fillStyle=rgb(pal.sky);bctx.fillRect(0,0,width,height); bctx.font=`bold ${font}px "Courier New",monospace`;bctx.textBaseline='middle'; bctx.textAlign='center';
  // Batch by color to avoid one state switch per character.
  const groups=new Map<string,[string,number,number][]>();
@@ -262,19 +391,36 @@ function generate(){
  dirty=false;
 }
 function glyph(x:number,y:number,c:string,color:string,alpha=1){ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fillText(c,(x+.5)*cw,(y+.5)*ch);}
-/** Emissive cores and halos are still individual ASCII glyphs, never blurred shapes. */
+/** Each cached glow is made solely from individual ASCII characters. */
+function lightStamp(c:string,color:string,gain:number){
+ const level=Math.round(gain*10)/10,key=`${c}:${color}:${level}`;
+ const cached=lightAtlas.get(key);if(cached)return cached;
+ const stamp=document.createElement('canvas');stamp.width=Math.ceil(cw*5);stamp.height=Math.ceil(ch*3.5);
+ const g=stamp.getContext('2d')!;g.font=`bold ${font}px "Courier New",monospace`;g.textAlign='center';g.textBaseline='middle';
+ const ink=(x:number,y:number,char:string,tint:string,alpha:number)=>{g.fillStyle=tint;g.globalAlpha=Math.min(1,alpha);g.fillText(char,stamp.width/2+x*cw,stamp.height/2+y*ch);};
+ const radiant=c==='o'||c==='*';
+ if(radiant){
+   for(const sign of [-1,1]){
+     ink(sign*1.65,0,'.',color,.20*level);ink(sign*1.05,0,'-',color,.40*level);
+     ink(0,sign*.72,sign<0?"'":'.',color,.30*level);
+     ink(sign*.9,-.42,'.',color,.23*level);ink(sign*.9,.42,'.',color,.23*level);
+   }
+ }
+ const core=c==='o'?'@':c;
+ if(radiant)g.font=`bold ${font*(1+.13*level)}px "Courier New",monospace`;
+ ink(0,0,core,color,1);g.globalCompositeOperation='lighter';
+ ink(0,0,core,color,.5*level);ink(0,0,'.','#fff1cf',.36*level);
+ if(lightAtlas.size>=96)lightAtlas.delete(lightAtlas.keys().next().value!);
+ lightAtlas.set(key,stamp);return stamp;
+}
 function festiveLight(x:number,y:number,c:string,color:string,t:number,id:number,strength:number,blink=true){
  const phase=(t/(6+hash(id,71)*7)+hash(id,72))%1;
  const dip=blink&&hash(id,73)>.35?smooth(.57,.66,phase)*(1-smooth(.76,.88,phase)):0;
- const pulse=(.95+.05*Math.sin(t*.7+id))*(1-.80*dip);
- const light=Math.min(1,strength*pulse);
- glyph(x-.85,y,'.',color,light*.32);glyph(x+.85,y,'.',color,light*.32);
- glyph(x,y-.55,"'",color,light*.18);glyph(x,y+.55,'.',color,light*.18);
- glyph(x,y,c,color,light);
- const mode=ctx.globalCompositeOperation;ctx.globalCompositeOperation='lighter';
- glyph(x,y,c,color,light*.32);
- glyph(x,y,'.','#fff0ca',light*.16);
- ctx.globalCompositeOperation=mode;
+ const pulse=(.96+.04*Math.sin(t*.7+id))*(1-.78*dip);
+ const gain=1.75+Math.max(0,settings.christmasLights-1)*1.5;
+ const stamp=lightStamp(c,color,gain);
+ ctx.globalAlpha=Math.min(1,strength)*pulse;
+ ctx.drawImage(stamp,(x+.5)*cw-stamp.width/2,(y+.5)*ch-stamp.height/2);
 }
 function skyGlyph(x:number,y:number,c:string,color:string,alpha=1){const ix=Math.round(x);if(y<(skyline[ix]??rows)-1)glyph(x,y,c,color,alpha);}
 function overlay(t:number){
@@ -284,12 +430,21 @@ function overlay(t:number){
  const x=hash(i,4)*cols,y=hash(i,8)*Y(.56),a=(.35+.5*(.5+.5*Math.sin(t*.4+hash(i,12)*60)))*night;
  if(a>.02)skyGlyph(x,y,i%19===0?'+':i%7===0?'*':'.',blend(pal.snow,[210,205,238],.5),a);
  }
- // A softly illuminated moon, shaded entirely with characters.
- const mx=X(.802),my=Y(.145),rad=Y(.041);
- if(night>.04){for(let yy=-rad;yy<=rad;yy++)for(let xx=-rad*1.75;xx<=rad*1.75;xx++){
- const d=(xx/(rad*1.75))**2+(yy/rad)**2;if(d>1)continue;
- const shade=xx< -rad*.4?.6:1;skyGlyph(mx+xx,my+yy,d>.73?'.':hash(xx,yy)>.75?'o':pickMoon(xx,yy),blend(pal.snow,[245,235,209],.55),night*shade);
- }}
+ // The full moon reflects sunlight over its entire visible face, with a warm limb and craters.
+ const mx=X(.802),my=Y(.14),rad=Y(.047),rx=rad*ch/cw;
+ if(night>.04){
+   const craters=[[-.32,.18,.25],[.34,-.23,.18],[.12,.48,.16],[-.16,-.42,.12]];
+   for(let yy=-Math.ceil(rad*1.5);yy<=Math.ceil(rad*1.5);yy++)for(let xx=-Math.ceil(rx*1.5);xx<=Math.ceil(rx*1.5);xx++){
+     const nx=xx/rx,ny=yy/rad,d=nx*nx+ny*ny;
+     if(d>1){if(d<2.15&&hash(xx,yy)>.58)skyGlyph(mx+xx,my+yy,'.','#c9d7e4',night*(1-d/2.15)*.22);continue;}
+     const z=Math.sqrt(1-d),sunlight=Math.max(.25,z*.84-nx*.18-ny*.22);
+     let crater=0;for(const [cx,cy,r]of craters){const distance=Math.hypot(nx-cx,ny-cy)/r;if(distance<1)crater=Math.max(crater,(1-distance)*.30);}
+     const light=Math.min(1,.44+sunlight*.56-crater);
+     const char=d>.87?'.':crater>.11?':':hash(xx,yy)>.72?'O':'@';
+     skyGlyph(mx+xx,my+yy,char,blend([154,177,197],[255,247,218],light),night*(d>.91?.8:1));
+     if(sunlight>.60&&crater<.12){const mode=ctx.globalCompositeOperation;ctx.globalCompositeOperation='lighter';skyGlyph(mx+xx,my+yy,char,'#fff1d1',night*.26);ctx.globalCompositeOperation=mode;}
+   }
+ }
  if(pal.day>.15){const sx=X(.24),sy=Y(.17),radius=Y(.028);for(let y=-radius;y<=radius;y++)for(let x=-radius*1.7;x<=radius*1.7;x++)if((x/(radius*1.7))**2+(y/radius)**2<1)skyGlyph(sx+x,sy+y,hash(x,y)>.5?':':'o','#f2d8ae',pal.day*.7);}
  // A rare auroral curtain: long waves of dim type, never solid shapes.
  const auroraPhase=t%1100,aurora=night*smooth(170,230,auroraPhase)*(1-smooth(350,430,auroraPhase));
@@ -309,9 +464,20 @@ function overlay(t:number){
  for(let k=0;k<18;k++){const x=c.x+c.w*.5+(hash(k,i)-.5)*c.w*1.6,y=c.y+1+hash(k,i+9)*3;glyph(x,y,k%3===0?'_':'.','#d6a96a',warm*.25);}
  const wind=Math.sin(t/85)*.65+Math.sin(t/37)*.2;
  for(let k=0;k<15;k++){
- const age=((t*.6+k/15*12)%12),x=c.chimney+Math.sin(age*.7+i)*.6+age*wind,y=c.y-c.h-Math.round(c.w*.28)-age*.8;
+ const age=((t*.6+k/15*12)%12),x=c.chimney+Math.sin(age*.7+i)*.6+age*wind,y=c.y-c.h-c.roof-age*.8;
  skyOrSmoke(x,y,age<4?'~':age<8?':':'.',blend(pal.snow,pal.far,.42),(1-age/12)*.45);
  }
+ }
+ if(settings.scene==='overlook'){
+   // Broken amber reflections beneath shoreline windows and moonlight across dark ice.
+   for(const [i,c]of cabins.entries())for(let k=0;k<12;k++){
+     const x=c.x+c.w*.5+Math.sin(k*.8+i)*1.5,y=c.y+2+k*1.45;
+     if(lakeMetric(x/cols,y/rows)<.96)glyph(x,y,k%3?'_':':','#e7bd81',(1-k/12)*.32*(1-pal.day*.8));
+   }
+   for(let k=0;k<75;k++){
+     const x=X(.79)+(hash(k,311)-.5)*X(.06),y=Y(.70)+hash(k,312)*Y(.17);
+     if(lakeMetric(x/cols,y/rows)<.96)glyph(x,y,k%4?'_':'-','#d6e2e9',night*(.10+hash(k,313)*.20));
+   }
  }
  // Decorative lights stay distinct from the everyday glow in cabin windows.
  const festivity=settings.christmasLights;
@@ -320,7 +486,7 @@ function overlay(t:number){
    const glow=(bulb.fixed?festivity:.6+.4*festivity)*(1-pal.day*.48);
    festiveLight(bulb.x,bulb.y,bulb.c,bulb.color,t,i,glow,!bulb.fixed);
  }
- for(const [x,y]of lanterns){festiveLight(x,y,'*','#ffdfa6',t,2000+x,1-pal.day*.5,false);for(let k=0;k<12;k++)glyph(x+(hash(k,x)-.5)*7,y+Y(.055)+hash(k,y)*2,'.','#e4ba79',.3*(1-pal.day*.7));}
+ for(const [x,y,h]of lanterns){festiveLight(x,y,'*','#ffdfa6',t,2000+x,1-pal.day*.5,false);for(let k=0;k<12;k++)glyph(x+(hash(k,x)-.5)*7,y+h+hash(k,y)*2,'.','#e4ba79',.3*(1-pal.day*.7));}
  // Snow has three depths; its gusts slowly change direction and strength.
  const gust=Math.sin(t/65)*.8+Math.sin(t/23)*.2,intensity=.65+.35*(.5+.5*Math.sin(t/113));
  const count=Math.round(cols*2.0*settings.snow*intensity);
@@ -333,7 +499,7 @@ function overlay(t:number){
  // A meteor every few minutes, with a brief tapered trail.
  const meteor=t%217;if(meteor>180&&meteor<182.7&&night>.3){const p=(meteor-180)/2.7;for(let k=0;k<9;k++)skyGlyph(X(.14+p*.29)-k,Y(.08+p*.17)-k*.32,k===0?'*':'-',rgb(pal.snow),(1-k/9)*Math.sin(p*Math.PI));}
  // A small deer ventures out beside the path, then disappears into the firs.
- const deer=t%310;if(deer>95&&deer<136){const p=(deer-95)/41,x=X(.24+p*.13),y=Y(.794);glyph(x,y-1,'Y',rgb(pal.shade),.85);for(const [j,s] of [' /) ', '(oo)', Math.floor(t*2)%2?' /\\ ':' || '].entries())for(let k=0;k<s.length;k++)if(s[k]!==' ')glyph(x+k,y+j,s[k],blend(pal.rock,pal.snow,.3));}
+ const deer=t%310;if(deer>95&&deer<136){const p=(deer-95)/41,x=X(settings.scene==='overlook'?.12+p*.08:.24+p*.13),y=Y(settings.scene==='overlook'?.94:.794);glyph(x,y-1,'Y',rgb(pal.shade),.85);for(const [j,s] of [' /) ', '(oo)', Math.floor(t*2)%2?' /\\ ':' || '].entries())for(let k=0;k<s.length;k++)if(s[k]!==' ')glyph(x+k,y+j,s[k],blend(pal.rock,pal.snow,.3));}
  // A very occasional, quiet seasonal silhouette.
  const sleigh=t%1800;if(settings.seasonal&&sleigh>950&&sleigh<985&&night>.5){const x=X(-.15+(sleigh-950)/35*1.35),y=Y(.085)+Math.sin(t*.12);const art=['  \\o/       \\o/        _','  (>)---.---(>)--------[__]','  / \\       / \\        \\___'];art.forEach((s,j)=>{for(let k=0;k<s.length;k++)if(s[k]!==' ')skyGlyph(x+k,y+j,s[k],blend(pal.snow,pal.far,.2),.75);});}
  ctx.globalAlpha=1;
@@ -346,7 +512,7 @@ function resize(){
  const w=innerWidth,h=innerHeight;const ratio=16/9;const cssW=Math.min(w,h*ratio),cssH=cssW/ratio;
  const dpr=Math.min(devicePixelRatio||1,3840/cssW,2160/cssH,2);
  width=Math.round(cssW*dpr);height=Math.round(cssH*dpr);canvas.width=base.width=width;canvas.height=base.height=height;
- canvas.style.width=`${cssW}px`;canvas.style.height=`${cssH}px`;cols=settings.density;rows=Math.round(cols*9/16*.60);cw=width/cols;ch=height/rows;font=cw/0.60;
+ lightAtlas.clear();canvas.style.width=`${cssW}px`;canvas.style.height=`${cssH}px`;cols=settings.density;rows=Math.round(cols*9/16*.60);cw=width/cols;ch=height/rows;font=cw/0.60;
  ctx.font=`bold ${font}px "Courier New",monospace`;ctx.textBaseline='middle';ctx.textAlign='center';dirty=true;
 }
 function tick(now:number){requestAnimationFrame(tick);if(document.hidden){last=now;return;}const dt=Math.min(.1,(now-(last||now))/1000);last=now;if(!paused)sim+=dt*settings.motion;
@@ -371,4 +537,4 @@ addEventListener('resize',resize);
 resize();requestAnimationFrame(tick);
 void preferences.start().then(() => { if(location.pathname === '/settings' || new URLSearchParams(location.search).has('settings')) panel.open(); });
 // Explicit deterministic preview controls for visual QA; never visible in normal operation.
-if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,settings:{...settings}})}});
+if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{waterAt:(x:number,y:number)=>settings.scene==='overlook'&&lakeMetric(x,y)<1,setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,lightCache:lightAtlas.size,decorations:decorations.length,buildings:cabins.map(({x,y,w,h,roof})=>({x,y,w,h,roof})),settings:{...settings}})}});
