@@ -2,6 +2,12 @@
 
 Local checks on 30 November 2026 used automated headed Chrome. Browser key events approximate a TV remote; physical remote behavior and a physical-TV endurance run remain unverified.
 
+## Brighter, blinking lights (1.1.1)
+
+Inspected brighter roof lights, tree lights, garlands, steady lanterns and warmer cabin windows in both scenes. Glow is built from individual ASCII glints and additive glyph cores rather than raster shadows. Bulbs have independent smooth dim/bright cycles of 6–13 seconds; the tree-top star and lanterns do not share those blink dips.
+
+At two fixed scene times, 73 of 281 sampled light cores changed substantially while the others stayed steadier, verifying staggered behavior. Pause produced identical pixels. Setting festive lights to zero left only the four everyday lantern cores in the Christmas scene. A short 4K sample measured approximately 29.99 fps on the development machine. No saved setting names, defaults or storage formats changed.
+
 ## TV controls and live settings (1.1)
 
 Verified OK/Enter opens the upper-left panel, Up/Down moves focus, Left/Right adjusts sliders and scene choices, and Esc closes it. Samsung/Tizen and common browser Back codes are handled in the same path. The normal scene retains a hidden cursor and no permanent controls; pointer movement reveals the corner settings button temporarily.

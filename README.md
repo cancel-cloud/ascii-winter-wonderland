@@ -39,7 +39,7 @@ Sliders control snowfall (0–200%), brightness (15–120%), Christmas lights (0
 
 Open `http://YOUR-SERVER-IP:8080/settings` on a phone or another computer. The controller changes the same saved settings as the television. Other open screens pick up changes within approximately four seconds. Each TV still uses its own local clock when Follow local time is selected.
 
-The Christmas lights slider controls tree decorations, festive garlands and roof lights. Everyday cabin windows and lanterns keep their warm glow even when Christmas decorations are turned off.
+The Christmas lights slider controls tree decorations, festive garlands and roof lights. Bright ASCII cores and tiny character glints give them a warm glow, while individual bulbs gently blink on staggered 6–13 second cycles. The tree-top star and lanterns remain steadier; Still mode and pause freeze the light animation. Everyday cabin windows and lanterns keep their warm glow even when Christmas decorations are turned off.
 
 ## Settings that survive upgrades
 

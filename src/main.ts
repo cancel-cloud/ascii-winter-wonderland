@@ -262,6 +262,20 @@ function generate(){
  dirty=false;
 }
 function glyph(x:number,y:number,c:string,color:string,alpha=1){ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fillText(c,(x+.5)*cw,(y+.5)*ch);}
+/** Emissive cores and halos are still individual ASCII glyphs, never blurred shapes. */
+function festiveLight(x:number,y:number,c:string,color:string,t:number,id:number,strength:number,blink=true){
+ const phase=(t/(6+hash(id,71)*7)+hash(id,72))%1;
+ const dip=blink&&hash(id,73)>.35?smooth(.57,.66,phase)*(1-smooth(.76,.88,phase)):0;
+ const pulse=(.95+.05*Math.sin(t*.7+id))*(1-.80*dip);
+ const light=Math.min(1,strength*pulse);
+ glyph(x-.85,y,'.',color,light*.32);glyph(x+.85,y,'.',color,light*.32);
+ glyph(x,y-.55,"'",color,light*.18);glyph(x,y+.55,'.',color,light*.18);
+ glyph(x,y,c,color,light);
+ const mode=ctx.globalCompositeOperation;ctx.globalCompositeOperation='lighter';
+ glyph(x,y,c,color,light*.32);
+ glyph(x,y,'.','#fff0ca',light*.16);
+ ctx.globalCompositeOperation=mode;
+}
 function skyGlyph(x:number,y:number,c:string,color:string,alpha=1){const ix=Math.round(x);if(y<(skyline[ix]??rows)-1)glyph(x,y,c,color,alpha);}
 function overlay(t:number){
  const night=1-pal.day;
@@ -288,9 +302,9 @@ function overlay(t:number){
  // Amber windows breathe independently; small light pools are also type.
  for(const [i,c] of cabins.entries()){
  const warm=1-pal.day*.72; const f=.82+.10*Math.sin(t*1.2+i*7)+.04*Math.sin(t*3.1+i);
- for(const [x,y] of c.windows)glyph(x,y,'#',blend([163,113,63],[255,208,131],f),warm);
+ for(const [x,y] of c.windows)glyph(x,y,'#',blend([183,131,74],[255,228,171],f),warm);
  const amount=settings.christmasLights;
- if(amount>0){for(let k=1;k<c.w;k+=3){if(hash(k,i+91)>amount)continue;const color=hash(k,i+81)>.8?'#db9a8e':hash(k,i+81)>.65?'#a2c9a6':'#f4ca86';glyph(c.x+k,c.y-c.h+.5,'o',color,(.45+.55*amount)*(.88+.12*Math.sin(t*.35+k+i))*(1-pal.day*.6));}}
+ if(amount>0){for(let k=1;k<c.w;k+=3){if(hash(k,i+91)>amount)continue;const color=hash(k,i+81)>.8?'#efa89b':hash(k,i+81)>.65?'#b7dfb8':'#ffdc9e';festiveLight(c.x+k,c.y-c.h+.5,'o',color,t,1000+i*97+k,(.6+.4*amount)*(1-pal.day*.48));}}
 
  for(let k=0;k<18;k++){const x=c.x+c.w*.5+(hash(k,i)-.5)*c.w*1.6,y=c.y+1+hash(k,i+9)*3;glyph(x,y,k%3===0?'_':'.','#d6a96a',warm*.25);}
  const wind=Math.sin(t/85)*.65+Math.sin(t/37)*.2;
@@ -303,11 +317,10 @@ function overlay(t:number){
  const festivity=settings.christmasLights;
  if(festivity>0)for(const [i,bulb]of decorations.entries()){
    if(!bulb.fixed && hash(i,100)>festivity)continue;
-   const glow=(bulb.fixed?festivity:.4+.6*festivity)*(1-pal.day*.58)*(.94+.06*Math.sin(t*.25+i));
-   glyph(bulb.x,bulb.y,bulb.c,bulb.color,glow);
-   if(bulb.fixed&&bulb.c==='*'){glyph(bulb.x-1,bulb.y,'.',bulb.color,glow*.3);glyph(bulb.x+1,bulb.y,'.',bulb.color,glow*.3);}
+   const glow=(bulb.fixed?festivity:.6+.4*festivity)*(1-pal.day*.48);
+   festiveLight(bulb.x,bulb.y,bulb.c,bulb.color,t,i,glow,!bulb.fixed);
  }
- for(const [x,y]of lanterns){glyph(x,y,'*','#f4ce91',1-pal.day*.6);for(let k=0;k<12;k++)glyph(x+(hash(k,x)-.5)*7,y+Y(.055)+hash(k,y)*2,'.','#e4ba79',.3*(1-pal.day*.7));}
+ for(const [x,y]of lanterns){festiveLight(x,y,'*','#ffdfa6',t,2000+x,1-pal.day*.5,false);for(let k=0;k<12;k++)glyph(x+(hash(k,x)-.5)*7,y+Y(.055)+hash(k,y)*2,'.','#e4ba79',.3*(1-pal.day*.7));}
  // Snow has three depths; its gusts slowly change direction and strength.
  const gust=Math.sin(t/65)*.8+Math.sin(t/23)*.2,intensity=.65+.35*(.5+.5*Math.sin(t/113));
  const count=Math.round(cols*2.0*settings.snow*intensity);
