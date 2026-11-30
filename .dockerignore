@@ -5,3 +5,6 @@ previews
 .github
 .env
 .env.*
+dist-server
+.data
+tests

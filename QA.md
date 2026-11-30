@@ -1,43 +1,42 @@
 # Verification record
 
-Inspected in automated headed Chrome on 30 November 2026. These are local browser and configuration checks, not a physical television endurance test.
+Local checks on 30 November 2026 used automated headed Chrome. Browser key events approximate a TV remote; physical remote behavior and a physical-TV endurance run remain unverified.
 
-## Visual quality
+## TV controls and live settings (1.1)
 
-Three visual passes improved snow brightness, mountain ridges, the branching snow on firs, icy riverbanks, cloud and aurora restraint, and event visibility. The first sleigh trajectory passed behind a summit; its final route was moved into open sky and inspected again.
+Verified OK/Enter opens the upper-left panel, Up/Down moves focus, Left/Right adjusts sliders and scene choices, and Esc closes it. Samsung/Tizen and common browser Back codes are handled in the same path. The normal scene retains a hidden cursor and no permanent controls; pointer movement reveals the corner settings button temporarily.
 
-Screenshots were captured and visually inspected at 1280×720, 1920×1080 and 3840×2160. The 4K screenshot preserves the complete 16:9 valley and uses a 3840×2160 canvas. Character densities of 240, 340 and 440 columns were inspected. The grid sizes are respectively 240×81, 340×115 and 440×149. A 390×844 viewport was also inspected for the hidden settings panel: no horizontal page overflow, dialog width 352px.
+The panel's computed backdrop is fully transparent. Screenshots were inspected at 1920×1080 and 1280×720, plus a 390×844 phone controller. Opening settings leaves the landscape undimmed. Snowfall, brightness, festive lights and motion are sliders with immediate previews. In Still mode, halving brightness changed sampled canvas luminance by a ratio of 0.5003 without closing the panel.
 
-## Lighting
+A separate fresh browser context opened `/settings`, changed snow to 35%, brightness to 70% and festive lights to 25%, and the TV page received those exact settings within four seconds.
 
-Visually inspected midnight, sunrise (06:30), daylight (12:00), sunset (17:00) and blue hour (18:30). Local-clock mode was compared directly with the browser clock and matched. The timetable is artistic, with fixed winter dawn/dusk hours; it is not location-based astronomy.
+## Saved settings and upgrades (1.1)
 
-## Animations
+`npm test` passed four integration tests covering:
 
-Inspected snowfall, smoke, light variation, stars and clouds in the live scene. Jumped the scene clock to inspect aurora (270s), wildlife (115s), shooting star (181.3s) and sleigh (967s). The event previews are in `previews/`. Wind and snowfall change smoothly with scene time. Pause yielded identical canvas pixels after settling, with zero repaints during a 250ms sample. Still mode froze the scene clock.
+- Saving settings, stopping the process, and loading the same values after restart, even with different new environment defaults.
+- Loading an older settings file, adding newly introduced options, retaining existing values, and preserving unknown future fields on disk.
+- Concurrent writes: one request succeeds and another receives a revision conflict; invalid and cross-origin changes cannot modify the saved document.
+- Corrupt JSON and newer schema versions are preserved while startup fails clearly instead of silently resetting the configuration.
 
-## Controls and persistence
+A browser migration test loaded the old browser-only shape with brightness 75%, motion 50%, snow 180%, blue-hour lighting, a custom seed and sleigh visits off. The server and the rendered TV both retained those values and supplied defaults for the new scene/light options. This was also checked against the initial untouched server defaults, so an initial deployment inspection does not prevent an old TV from migrating.
 
-Opened and closed settings through keyboard and controls. Changed density, seed, snow and light; reloaded and confirmed persisted values. Restored the default seed, 340 columns, natural snow, gentle motion, 100% brightness and local-clock mode after testing. The normal scene has no visible dialog and uses a hidden cursor. Brightness changes were exercised; mobile settings were visually inspected. Long-press support is implemented but was not tested on a physical touch screen.
+The Compose files attach the explicitly named `winter-wonderland-settings` volume at `/data`. Both pass `docker compose config --quiet`. CI builds the production image, writes settings through the API, removes/replaces its test container, and checks that the same volume retains the saved snow value.
 
-Fullscreen API requests were exercised by keyboard and the settings button. The automated Chrome session returned `TypeError: not granted` despite reporting fullscreen support. The app's fallback message was verified. Actual fullscreen entry on the television remains unverified.
+## Christmas scene and rendering (1.1)
 
-## Rendering and performance
+The second composition has a large decorated fir, star, gifts, market stalls, a chapel, festive roof lines, hanging garlands, lanterns, snowy paths and a small frozen pond. The original Alpine valley remains available. Everyday window and lantern light is separate from the adjustable Christmas decorations.
 
-A short 4K sample on this development machine rendered 60 frames in 2.0015 seconds, approximately 29.98 fps, against the 30 fps cap. This is not a TV hardware benchmark or a long-duration soak test. A separate dynamic text sample detected no characters outside printable ASCII. The landscape is cached; active effects use bounded calculations rather than accumulating particles. Paused/Still scenes avoid repeated painting, and hidden documents skip drawing.
+Inspected the Christmas composition at midnight, daylight and blue hour, at 1080p and 4K. A short 4K development-machine sample measured approximately 29.98 fps against the 30 fps cap. Dynamic glyph sampling contained only printable ASCII. This is not a guarantee of frame rate on every television.
 
-No JavaScript page errors were observed during the final interaction checks. The production page loaded only its own JavaScript and CSS assets, with no remote resource requests. An initial missing favicon request was fixed with an empty inline favicon.
+The renderer caches the landscape, paints animated effects separately, uses bounded effect calculations, and avoids repeated paints in Still/paused states unless a setting or clock changes. Hidden tabs skip painting.
 
-## Build
+## Original landscape validation (1.0)
 
-TypeScript checking and the Vite production build passed. The final build consists of HTML, CSS and approximately 16 kB of JavaScript before compression. There are no production npm dependencies. The production dependency audit reported zero vulnerabilities.
+Three visual passes refined snow brightness, mountain ridges, fir branches, riverbanks and event visibility. Inspected 720p, 1080p and 4K, densities of 240/340/440 columns, and midnight/sunrise/daylight/sunset/blue-hour lighting. Local-clock lighting matched the browser clock. Inspected aurora, deer, meteor and sleigh through deterministic preview times.
 
-## Docker and Portainer
+The original production container was built and deployed successfully through Portainer and served a healthy browser-inspected page. Version 1.1 replaces its static Nginx runtime with the Node standard-library static server and settings API. The source, saved preferences, and runtime image remain separate so future image replacement retains settings.
 
-Both `compose.yaml` and `compose.portainer.yaml` passed `docker compose config --quiet`. The Portainer file references a prebuilt local image and the README explains building it on the managed endpoint, because the web editor does not receive a local build context.
+## Limits
 
-The initial local Docker daemon was unavailable. A subsequent deployment verified the full production Docker build on a Debian x86_64 Docker host through Portainer. The resulting container started successfully as user 101 with a read-only root filesystem, dropped capabilities and temporary paths under `/tmp`. Its health check reported healthy, with zero failing checks. HTTP returned 200 through Nginx on the chosen host port.
-
-A browser inspection of that live deployment confirmed a rendered 1920×1080 canvas, hidden normal UI and cursor, working settings, locally served JavaScript/CSS, and zero console errors. `previews/deployed-1080p.png` captures the deployed page. No private deployment address or access credential is included in this repository.
-
-GitHub Actions also passed dependency installation, TypeScript/Vite build, Docker image build and an HTTP smoke test under read-only/unprivileged container restrictions. Nginx uses one worker and listens on container port 8080.
+The automated Chrome environment denied fullscreen API requests with `TypeError: not granted`; the helpful fallback message was verified. Actual television fullscreen entry, long-press on a physical touch screen, and multi-day TV operation remain unverified. The lighting schedule is artistic rather than astronomical. No external fonts, images, audio, analytics or production npm packages are required.

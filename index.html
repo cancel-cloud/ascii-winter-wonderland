@@ -1,13 +1,24 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#080f20"><meta name="description" content="A living alpine winter landscape, drawn entirely in colored ASCII."><link rel="icon" href="data:,"><title>Winter Wonderland</title></head><body><main><canvas id="world" role="img" aria-label="Animated ASCII alpine valley with snowy mountains, fir trees, a warmly lit village and a frozen river. Press S for settings, F for fullscreen."></canvas></main>
-<dialog id="settings" aria-labelledby="settings-title"><form method="dialog"><header><div><p>A quiet place, always here.</p><h1 id="settings-title">Winter Wonderland</h1></div><button class="close" aria-label="Close settings">&times;</button></header>
-<label>Character detail <select id="density"><option value="240">Soft · 240 columns</option><option value="340">Fine · 340 columns</option><option value="440">Intricate · 440 columns</option></select></label>
-<label>Brightness <input id="brightness" type="range" min="25" max="120" value="100"><output id="brightness-value">100%</output></label>
-<label>Motion <select id="motion"><option value="1">Gentle</option><option value="0.5">Very slow</option><option value="0">Still</option></select></label>
-<label>Snowfall <select id="snow"><option value="0.5">Light</option><option value="1">Natural</option><option value="1.8">Heavy</option><option value="0">Clear</option></select></label>
-<label>Light <select id="clock"><option value="local">Follow local time</option><option value="0">Midnight</option><option value="6.5">Sunrise</option><option value="12">Daylight</option><option value="17">Sunset</option><option value="18.5">Blue hour</option></select></label>
-<label>Landscape seed <input id="seed" type="text" maxlength="40" spellcheck="false"></label>
-<label class="toggle"><input id="seasonal" type="checkbox">Occasional sleigh visits</label>
-<label class="toggle"><input id="shift" type="checkbox">Slow screen shifting</label>
-<div class="actions"><button id="fullscreen" type="button">Enter fullscreen</button><button>Return to the valley</button></div>
-<p id="display-status" role="status"></p><footer>S settings &nbsp; F fullscreen &nbsp; Space pause &nbsp; Esc close<br>Double-click the landscape for fullscreen. Long-press for settings.<br>Saved on this device. Time follows this screen’s local clock.</footer></form></dialog><script type="module" src="/src/main.ts"></script></body></html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#080f20"><meta name="description" content="A living alpine winter landscape, drawn entirely in colored ASCII."><link rel="icon" href="data:,"><title>Winter Wonderland</title></head><body>
+<main><canvas id="world" tabindex="-1" role="img" aria-label="Animated ASCII winter landscape. Press OK or Select on your remote for settings."></canvas></main>
+<button id="settings-launcher" aria-label="Open settings">[ settings ]</button>
+<dialog id="settings" aria-labelledby="settings-title"><form method="dialog">
+<header><h1 id="settings-title">A little winter</h1><button class="close" aria-label="Close settings" data-remote>&times;</button></header>
+<div class="setting"><label for="scene">Scenery</label><select id="scene" data-remote><option value="alpine">Alpine valley</option><option value="christmas">Christmas village</option></select></div>
+<div class="setting slider"><div><label for="snow">Snowfall</label><output id="snow-value" for="snow"></output></div><input id="snow" type="range" min="0" max="200" step="5" data-remote></div>
+<div class="setting slider"><div><label for="brightness">Brightness</label><output id="brightness-value" for="brightness"></output></div><input id="brightness" type="range" min="15" max="120" step="5" data-remote></div>
+<div class="setting slider"><div><label for="christmasLights">Christmas lights</label><output id="christmasLights-value" for="christmasLights"></output></div><input id="christmasLights" type="range" min="0" max="100" step="5" data-remote></div>
+<div class="setting slider"><div><label for="motion">Animation</label><output id="motion-value" for="motion"></output></div><input id="motion" type="range" min="0" max="100" step="5" data-remote></div>
+<div class="setting"><label for="clock">Time of day</label><select id="clock" data-remote><option value="local">Follow local time</option><option value="0">Midnight</option><option value="6.5">Sunrise</option><option value="12">Daylight</option><option value="17">Sunset</option><option value="18.5">Blue hour</option></select></div>
+<details id="more"><summary data-remote>More options</summary>
+<div class="setting"><label for="density">Character detail</label><select id="density" data-remote><option value="240">Soft</option><option value="340">Fine</option><option value="440">Intricate</option></select></div>
+<div class="setting"><label for="seed">Landscape seed</label><input id="seed" type="text" maxlength="40" spellcheck="false" data-remote></div>
+<label class="toggle"><input id="seasonal" type="checkbox" data-remote>Occasional sleigh visits</label>
+<label class="toggle"><input id="shift" type="checkbox" data-remote>Slow screen shifting</label>
+<button id="fullscreen" type="button" data-remote>Enter fullscreen</button>
+</details>
+<p id="save-status" role="status" aria-live="polite">Loading saved settings…</p>
+<p id="display-status" role="status"></p>
+<button class="return" data-remote>Return to the landscape</button>
+<footer>Up/down choose · Left/right adjust<br>Back closes · OK opens<br>Or open this screen’s /settings address on your phone.</footer>
+</form></dialog><script type="module" src="/src/main.ts"></script></body></html>

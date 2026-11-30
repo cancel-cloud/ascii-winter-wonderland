@@ -1,12 +1,14 @@
 # ASCII Winter Wonderland
 
-A silent alpine valley drawn entirely with individually colored ASCII characters on a Canvas. Snow, smoke, stars, cloud veils, changing wind, occasional deer, meteors, a rare aurora and a very occasional sleigh bring the landscape to life. There are no images, remote fonts, audio, analytics or runtime network dependencies.
+A silent, living winter landscape drawn entirely with individually colored ASCII characters. Snow, smoke, stars, changing wind, occasional deer, meteors, auroras and a rare sleigh bring the scene to life. No images, remote fonts, audio, analytics or runtime npm dependencies.
 
-![A moonlit alpine valley rendered entirely in ASCII](previews/moonlit-1080p.png)
+![Moonlit alpine valley](previews/moonlit-1080p.png)
 
-Built with TypeScript, Vite and HTML Canvas. Made for a television, a quiet corner of a homelab, or any screen that needs a little winter.
+Choose between **Alpine valley**, with a winding frozen river, and **Christmas village**, a closer village square with a decorated fir, market stalls, garlands, lanterns and gifts.
 
-## Quick start with Docker
+![Christmas village](previews/christmas-1080p.png)
+
+## Quick start
 
 ```sh
 git clone https://github.com/cancel-cloud/ascii-winter-wonderland.git
@@ -14,9 +16,74 @@ cd ascii-winter-wonderland
 docker compose up -d --build
 ```
 
-Visit `http://YOUR-SERVER-IP:8080`. Press **S** for the hidden settings and **F** for fullscreen. Change the host port in `compose.yaml` if 8080 is occupied. See the Portainer instructions below for Stack deployment.
+Open `http://YOUR-SERVER-IP:8080` on the TV. Change the host side of the port mapping if 8080 is occupied. The application uses a lightweight Node.js static server and a small settings API, both using only Node's standard library. Everything runs in one unprivileged container on port 8080.
 
-## Run locally
+## TV remote controls
+
+There is no permanent toolbar. Press **OK/Select** to open the settings panel in the upper-left corner. The landscape stays fully visible and updates immediately.
+
+| Remote button | Action |
+| --- | --- |
+| OK / Select | Open settings |
+| Up / Down | Move to the previous / next setting |
+| Left / Right | Adjust a slider or choose a scene/time preset |
+| Back / Return | Close settings |
+
+Samsung/Tizen and common browser Back key codes are handled. Physical remote behavior still depends on the TV browser forwarding keys to the page. If it reserves those keys, use the phone controller below. A pointer remote or mouse reveals a small settings button in the top-left corner; it fades away after three seconds. Touch screens support a long press.
+
+Keyboard shortcuts remain available: **S** or **Enter** for settings, **F** for fullscreen, **Space** to pause, **Esc** to close settings. Double-click toggles fullscreen. Browser fullscreen requires browser support and a user gesture; kiosk mode is another option.
+
+## Sliders and phone control
+
+Sliders control snowfall (0–200%), brightness (15–120%), Christmas lights (0–100%) and animation speed (0–100%, including Still). Scene and lighting presets work with left/right remote buttons. More options includes character detail, the landscape seed, sleigh visits, screen shifting and fullscreen.
+
+Open `http://YOUR-SERVER-IP:8080/settings` on a phone or another computer. The controller changes the same saved settings as the television. Other open screens pick up changes within approximately four seconds. Each TV still uses its own local clock when Follow local time is selected.
+
+The Christmas lights slider controls tree decorations, festive garlands and roof lights. Everyday cabin windows and lanterns keep their warm glow even when Christmas decorations are turned off.
+
+## Settings that survive upgrades
+
+Settings live in `/data/settings.json` in the named Docker volume **`winter-wonderland-settings`**. All browsers share this installation's preferences. Saves are debounced, validated and written atomically; the panel confirms when the server has saved them. A browser cache provides recovery while the service is temporarily unavailable, and the panel reports unsaved changes instead of claiming they reached the stack.
+
+To upgrade:
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+Normal image rebuilds, container replacements, stack redeployments and host reboots retain the volume. Keep the named volume when upgrading; removing it (including `docker compose down -v`) removes the saved configuration. Its explicit name also keeps it stable if the Compose project or Portainer stack is renamed. Use a different volume name if you intentionally want a separate installation.
+
+Old browser-only preferences are imported on the first visit to an unconfigured installation. An older TV browser can also import them while the server still has untouched defaults. Once shared settings have been customized, those server settings take precedence. New application versions fill in newly introduced options while retaining existing values. The file has a schema version, and a newer/incompatible file is preserved rather than silently reset.
+
+Optional stack environment variables provide **initial defaults**, used before preferences are saved:
+
+```yaml
+environment:
+  WINTER_SCENE: christmas
+  WINTER_SNOW: "0.8"
+  WINTER_BRIGHTNESS: "85"
+  WINTER_CHRISTMAS_LIGHTS: "0.7"
+```
+
+Existing saved settings win over new environment defaults during upgrades. The volume can be backed up using Portainer's volume tools, or copy `/data/settings.json` out of the container. Only one running application container should write to a given settings volume.
+
+## Portainer on Debian (Docker Standalone)
+
+Build the image on the **same Docker endpoint** managed by Portainer:
+
+```sh
+cd /opt/ascii-winter-wonderland
+docker build -t winter-wonderland:local .
+```
+
+In **Stacks → Add stack → Web editor**, paste `compose.portainer.yaml`. Keep “Always pull the image” disabled because this image is local. The file includes the persistent settings volume. The web editor does not receive a local source build context.
+
+For an update, rebuild the image, then redeploy/recreate the stack with pulling disabled and the existing volume retained. If the build and Portainer use different Docker endpoints, transfer the image with `docker save` / `docker load` or use your own registry. This configuration targets Docker Standalone, not Swarm.
+
+The container runs as the unprivileged `node` user with a read-only root filesystem, dropped Linux capabilities, bounded logs, a health check and a writable data volume. No cloud services are required.
+
+## Local development
 
 Node.js 22.12+ is recommended.
 
@@ -25,76 +92,41 @@ npm ci
 npm run dev
 ```
 
-For an optimized production build:
+This starts Vite and the settings service, with the API proxied to port 8081. Local preferences are stored in the ignored `.data/` directory. For a production build:
 
 ```sh
 npm run build
-npm run preview
+npm start
 ```
 
-Open the address printed by Vite. The production `dist/` directory can also be served by any static web server. Opening `index.html` directly from disk does not support JavaScript modules.
-
-## Debian / Docker Compose
-
-Copy this directory to your Debian Docker host, for example `/opt/winter-wonderland`, then run inside it:
+The production server listens on 8080. `PORT`, `DATA_DIR` and `STATIC_DIR` can override the port, settings directory and static asset directory. A static-only host can display the artwork, but installation-wide saved settings require the settings service.
 
 ```sh
-docker compose up -d --build
+npm test
 ```
 
-Open `http://YOUR-HOMELAB-IP:8080` in the television's browser. To update, replace the source files and run the same command. To stop, use `docker compose down`.
+Tests cover persistence across restarts/upgrades, older settings, concurrent controllers, validation and corrupt/newer file protection. CI also builds Docker and checks settings across container replacement with a persistent volume.
 
-The multi-stage build compiles TypeScript with Vite, then serves the result with unprivileged Nginx on port 8080. The container has a read-only root filesystem, writable temporary RAM storage, no Linux capabilities, a health check and bounded logs. The container's timezone does not affect the scene: the clock comes from the viewing device.
+## Rendering and lighting
 
-## Portainer (Docker Standalone)
+The fixed 16:9 composition supports 1080p and 4K, with letterboxing on other shapes. Drawing resolution follows device pixel ratio and is capped at 3840×2160. Character detail selects 240, 340 or 440 columns. The static scenery is cached, effects are bounded, animation is capped at 30 fps, hidden tabs skip drawing, and Still/paused scenes avoid identical repaints.
 
-Portainer's Stack web editor does not receive your local build context. Build the image once on the **same Docker endpoint** that Portainer manages:
+Local lighting follows a gradual artistic winter timetable: sunrise around 07:00, sunset around 17:00, then blue hour and moonlight. It is not location-based astronomy. Check the TV's clock/timezone or choose a fixed preset.
 
-```sh
-cd /opt/winter-wonderland
-docker build -t winter-wonderland:local .
-```
+Rare events follow unpaused scene time: the first deer appears around 1m35s, aurora around 2m50s, meteor around 3m, and sleigh around 15m50s. They repeat on different schedules; sky events fade in daylight. Slower animation stretches these times.
 
-Then choose **Stacks → Add stack → Web editor**, name the stack `winter-wonderland`, paste the contents of `compose.portainer.yaml` and deploy. Keep “Always pull the image” disabled, because the image is local. This setup targets a standalone Debian Docker host, not a Swarm cluster.
+Screen shifting moves the scene a fraction of a character over several minutes. It mitigates static pixels but cannot guarantee protection against OLED burn-in; retain the TV's normal panel protection.
 
-After rebuilding for an update, recreate/redeploy the container with pulling disabled. If Portainer and the build use different Docker endpoints, transfer the image using `docker save` / `docker load`, or push it to your own registry and change the image reference.
-
-If port 8080 is already occupied, change only the host side, e.g. `8081:8080`.
-
-## TV controls
-
-There is deliberately no startup overlay or visible toolbar.
-
-| Control | Action |
-| --- | --- |
-| `S` or `Enter` | Open settings |
-| `F` or double-click | Toggle fullscreen |
-| `Space` | Pause / resume motion |
-| `Esc` | Close settings / leave browser fullscreen |
-| Press and hold for 0.85 seconds | Open settings on touch screens |
-
-Settings include 240 / 340 / 440 character columns, brightness, motion speed, snow amount, local or fixed lighting, landscape seed, sleigh events and screen shifting. They persist in local browser storage. Reduced-motion preference initially selects Still. Settings remain usable if browser storage is unavailable. The cursor is hidden over the landscape and restored inside settings.
-
-Set the TV browser's time and timezone correctly. Local lighting uses a gradual artistic winter timetable: dawn around 07:00, daylight, sunset around 17:00 and blue hour around 18:30. It is not an astronomical sun-position calculation and does not request location. A fixed lighting preset can keep the valley moonlit all day.
-
-The scene always preserves its 16:9 composition. Other display shapes have letterboxing. Drawing resolution follows device pixel ratio and is capped at 3840×2160; density changes the number of characters independently. A cached landscape and a 30 fps animation ceiling limit ongoing work. Hidden browser tabs suspend painting and do not accumulate elapsed simulation time. No animation creates an ever-growing particle list.
-
-Rare-event timing is based on unpaused scene time: the first deer appears around 1m35s, aurora around 2m50s, meteor around 3m, and sleigh around 15m50s. They repeat at different intervals. Sky events fade out in daylight. Very slow mode stretches these timings; Still freezes them. The seed changes procedural snow textures, vegetation and small terrain details while preserving the composed valley.
-
-Use the TV's kiosk/autostart facilities if desired; browsers generally require a user gesture for fullscreen. Screen shifting moves the scene by a fraction of a character over several minutes. It is a mitigation, not a guarantee against OLED burn-in; normal TV panel protection should remain enabled.
-
-## Visual inspection / development
-
-Append `?preview` to expose a console-only helper:
+Append `?preview` for console-only visual QA helpers:
 
 ```js
-winterPreview.setHour(0)   // 0–24, without changing the saved preset
-winterPreview.setTime(270) // scene seconds: aurora
+winterPreview.setHour(0)
+winterPreview.setTime(270)
 winterPreview.stats()
 ```
 
-Use settings to change character density. Remove `?preview` for normal operation. There is no visible preview UI. See `QA.md` for the verification record and screenshots in the `previews` folder.
+See [QA.md](QA.md) for verification and `previews/` for screenshots.
 
 ## License
 
-MIT. You can use, modify and self-host the project. See [LICENSE](LICENSE).
+MIT. Use, modify and self-host the project. See [LICENSE](LICENSE).

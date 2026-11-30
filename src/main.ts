@@ -1,24 +1,20 @@
 import './style.css';
+import { normalizeSettings, type Settings } from './settings';
+import { Preferences, localPreferences } from './preferences';
+import { controls } from './controls';
 
 type RGB = [number, number, number];
 type Cell = { c: string; color: string };
+type Bulb = { x: number; y: number; c: string; color: string; fixed?: boolean };
 type Cabin = { x: number; y: number; w: number; h: number; chimney: number; windows: [number, number][] };
-type Settings = { density: number; brightness: number; motion: number; snow: number; clock: string; seed: string; seasonal: boolean; shift: boolean };
-const defaults: Settings = { density: 340, brightness: 100, motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, snow: 1, clock: 'local', seed: 'silent-valley', seasonal: true, shift: true };
-let settings = { ...defaults };
-try { const saved = JSON.parse(localStorage.getItem('winter-valley') || '{}'); for (const k of Object.keys(defaults) as (keyof Settings)[]) { if(typeof saved[k] === typeof defaults[k]) Object.assign(settings,{[k]:saved[k]}); } } catch { /* Private browsing works without persistence. */ }
-settings.density = [240,340,440].includes(settings.density) ? settings.density : 340;
-settings.brightness = Math.min(120,Math.max(25,settings.brightness));
-settings.motion = [0,0.5,1].includes(settings.motion) ? settings.motion : 1;
-settings.snow = [0,0.5,1,1.8].includes(settings.snow) ? settings.snow : 1;
-if(settings.clock !== 'local' && (!Number.isFinite(+settings.clock) || +settings.clock<0 || +settings.clock>24)) settings.clock='local';
+let settings: Settings = localPreferences();
 const canvas = document.querySelector<HTMLCanvasElement>('#world')!;
 const ctx = canvas.getContext('2d', { alpha: false })!;
 const base = document.createElement('canvas');
 const bctx = base.getContext('2d')!;
-const dialog = document.querySelector<HTMLDialogElement>('#settings')!;
 let cols=340, rows=115, cw=1, ch=1, font=1, grid: (Cell|undefined)[] = [], skyline: number[] = [], cabins: Cabin[] = [];
-let rng: ()=>number, sim=0, last=0, lastDraw=0, paletteMinute='', paused=false, dirty=true;
+let decorations: Bulb[] = [], lanterns: [number, number][] = [];
+let rng: ()=>number, sim=0, last=0, lastDraw=0, paletteMinute='', paused=false, dirty=true, forceDraw=true;
 let width=1920, height=1080;
 function random(seed: string) { let a=2166136261; for(const c of seed) a=Math.imul(a^c.charCodeAt(0),16777619); return ()=>{ a+=0x6D2B79F5; let t=Math.imul(a^a>>>15,1|a); t^=t+Math.imul(t^t>>>7,61|t); return ((t^t>>>14)>>>0)/4294967296; }; }
 const hash=(x:number,y:number)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5453; return v-Math.floor(v); };
@@ -109,15 +105,7 @@ function cabin(x:number,y:number,w:number,h:number){
  text(cx-1,start-roof,'___',rgb(pal.snow));
  cabins.push({x,y,w,h,chimney:cx,windows});
 }
-function generate(){
- palette();rng=random(settings.seed);grid=new Array(cols*rows);skyline=new Array(cols).fill(rows);cabins=[];
- // The sky itself is a field of colored type, never a painted gradient.
- for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
- const f=y/rows; if(rng()<.3+pal.dusk*.35)put(x,y,pick('..,`'),blend(pal.sky,pal.horizon,Math.min(1,f*1.8)*(.40+pal.dusk*.5)));
- }
- mountain([[.02,.32,2.1],[.18,.20,1.4],[.37,.28,1.8],[.56,.17,1.65],[.77,.24,1.65],[.96,.31,1.4]],.64,0);
- mountain([[-.03,.39,1.4],[.20,.29,1.3],[.43,.39,1.8],[.68,.275,1.35],[.9,.35,1.6]],.66,1);
- mountain([[-.04,.50,1.4],[.10,.37,1.45],[.31,.46,1.3],[.84,.40,1.3],[1.03,.33,1.3]],.70,2);
+function paintAlpine(){
  // Undulating snowfields and a receding, winding ribbon of ice.
  for(let x=0;x<cols;x++)for(let y=Math.round(terrain(x));y<rows;y++){
  const r=river(y), d=Math.abs(x-r.center);const water=y>Y(.64)&&d<r.half;
@@ -164,6 +152,108 @@ function generate(){
  for(const [x,y,h] of [[.035,.92,.27],[.105,.97,.24],[.185,.88,.17],[.255,1.03,.21],[.80,.99,.23],[.88,.91,.22],[.965,1.03,.35],[.73,1.09,.18]])tree(Math.round(X(x)),Math.round(Y(y)),Math.round(Y(h)),.8);
  // A few boulders and tufts emerging from the snow.
  for(let i=0;i<55;i++){const x=rng()*cols,y=Y(.80)+rng()*Y(.2);const r=river(y);if(Math.abs(x-r.center)<r.half+3)continue;text(x,y,pick('.,')+pick('/\\_')+pick('.,'),blend(pal.shade,pal.snow,.45));}
+}
+
+/** A separate, closer composition: the village square opens around a decorated fir. */
+function paintChristmas(){
+ for(let x=0;x<cols;x++)for(let y=Math.round(Y(.61)+Math.sin(x/cols*13)*Y(.015));y<rows;y++){
+   const wave=Math.sin(y*.17+x*.012)+Math.sin(y*.08-x*.025);
+   const pond=((x-X(.77))/X(.12))**2+((y-Y(.95))/Y(.055))**2;
+   const ice=pond<1;
+   const c=ice?pick('_--~'):hash(x,y)>.73?pick('___.'):pick('.,`:-');
+   put(x,y,c,ice?blend(pal.water,pal.snow,.18+hash(x,y)*.3):blend(pal.shade,pal.snow,.57+wave*.1));
+   if(pond>1&&pond<1.16)put(x,y,'_',rgb(pal.snow));
+ }
+ for(let i=0;i<140;i++){
+   const x=rng()*cols,y=Y(.625)+rng()*Y(.055);
+   tree(Math.round(x),Math.round(y),Math.round(Y(.045+rng()*.045)),.2);
+ }
+ cabin(Math.round(X(.105)),Math.round(Y(.69)),Math.round(X(.10)),Math.round(Y(.078)));
+ cabin(Math.round(X(.25)),Math.round(Y(.68)),Math.round(X(.10)),Math.round(Y(.084)));
+ cabin(Math.round(X(.60)),Math.round(Y(.665)),Math.round(X(.078)),Math.round(Y(.065)));
+ cabin(Math.round(X(.72)),Math.round(Y(.70)),Math.round(X(.12)),Math.round(Y(.095)));
+ // The old chapel rises beside the village green.
+ const tx=Math.round(X(.29)),ty=Math.round(Y(.62)),th=Math.round(Y(.14)),tw=Math.max(3,Math.round(X(.013)));
+ for(let y=ty-th;y<=ty;y++)for(let x=tx-tw;x<=tx+tw;x++)put(x,y,x===tx-tw||x===tx+tw?'|':pick(':.='),blend([133,113,105],pal.rock,.50));
+ for(let r=0;r<tw+3;r++){
+   const half=Math.round(tw*r/(tw+3));for(let dx=-half;dx<=half;dx++)put(tx+dx,ty-th-tw-3+r,dx<0?'/':'\\',rgb(pal.snow));
+ }
+ text(tx-1,ty-th+3,'[+]', '#d6af77');put(tx,ty-th-tw-5,'+',rgb(pal.snow));
+ // The paths wrap around the tree, leaving an open, snowy square.
+ for(let y=Math.round(Y(.69));y<rows;y++){
+   const t=(y/rows-.69)/.31,x=X(.43-.09*Math.sin(t*2.4));
+   text(x,y,' .  . ',blend(pal.snow,pal.shade,.1));
+   if(y%3===0){put(x-2,y,':',rgb(pal.shade));put(x-1,y+1,'.',rgb(pal.shade));}
+ }
+ cabin(Math.round(X(.105)),Math.round(Y(.815)),Math.round(X(.13)),Math.round(Y(.10)));
+ cabin(Math.round(X(.825)),Math.round(Y(.80)),Math.round(X(.10)),Math.round(Y(.092)));
+ marketStall(.28,.846,.11);marketStall(.65,.85,.12);
+ for(const [x,y]of [[.255,.80],[.39,.96],[.64,.94],[.875,.85]])lantern(x,y);
+ garland(.235,.673,.405,.70,.025);
+ garland(.625,.70,.86,.665,.029);
+ // The Christmas fir is the focal point, with a sweeping spiral of warm lights.
+ const cx=Math.round(X(.51)),cy=Math.round(Y(.90)),h=Math.round(Y(.43));
+ tree(cx,cy,h,.3);
+ for(let r=5;r<h-1;r+=6){
+   const half=Math.max(1,Math.floor(r*.46));
+   for(let dx=-half;dx<=half;dx++){
+     const yy=cy-h+r+Math.sin((dx+half)/(half*2)*Math.PI)*1.8;
+     if(dx%2===0)decorations.push({x:cx+dx,y:yy,c:hash(dx,r)>.72?'o':'*',color:hash(dx,r)>.86?'#e3988d':hash(dx,r)>.75?'#acc79c':'#f8d597'});
+   }
+ }
+ for(let i=0;i<40;i++){
+   const r=6+hash(i,75)*(h-8),dx=(hash(i,76)*2-1)*r*.39;
+   if(hash(i,77)>.45)decorations.push({x:cx+dx,y:cy-h+r,c:'o',color:i%4===0?'#d99788':'#dfbc76'});
+ }
+ const star=['   .   ',' .\\|/. ',' --*-- '," '/|\\' ",'   \'   '];
+ star.forEach((line,j)=>{for(let k=0;k<line.length;k++)if(line[k]!==' ')decorations.push({x:cx-3+k,y:cy-h-4+j,c:line[k],color:'#ffe2a6',fixed:true});});
+ for(const [x,y,w,h,color]of [[.47,.92,.02,.025,'#b17482'],[.535,.925,.025,.035,'#b5a074'],[.49,.94,.027,.023,'#78978c'],[.56,.92,.019,.024,'#b17482']] as const){
+   const gx=Math.round(X(x)),gy=Math.round(Y(y)),gw=Math.max(3,Math.round(X(w))),gh=Math.max(2,Math.round(Y(h)));
+   text(gx,gy-gh,'_'.repeat(gw),color);
+   for(let r=0;r<gh;r++)text(gx,gy-r,'|'+':'.repeat(gw-2)+'|',color);
+   for(let r=0;r<gh;r++)put(gx+Math.floor(gw/2),gy-r,'|','#d9c3a0');
+   text(gx+Math.floor(gw/2)-1,gy-gh-1,'><','#d9c3a0');
+ }
+ // Framing trees and snowbanks keep the square intimate.
+ for(const [x,y,h]of [[.015,.98,.32],[.08,1.06,.30],[.92,1.02,.29],[.99,.94,.32]])tree(Math.round(X(x)),Math.round(Y(y)),Math.round(Y(h)),.8);
+}
+function marketStall(nx:number,ny:number,nw:number){
+ const x=Math.round(X(nx)),y=Math.round(Y(ny)),w=Math.round(X(nw)),h=Math.round(Y(.062));
+ cabin(x,y,w,h);
+ // Muted cranberry-and-ivory canvas over the little market counters.
+ for(let k=0;k<w;k++)text(x+k,y-h+1,'v',k%4<2?'#b38387':rgb(pal.snow));
+ for(let k=2;k<w-2;k+=4){put(x+k,y-1,'o','#c4a56d');put(x+k,y-2,'^','#879b86');}
+ text(x,y,'='.repeat(w),blend([159,120,94],pal.shade,.3));
+}
+function lantern(nx:number,ny:number){
+ const x=Math.round(X(nx)),y=Math.round(Y(ny)),h=Math.round(Y(.055));
+ for(let r=0;r<h;r++)put(x,y-r,'|',blend(pal.rock,pal.snow,.35));
+ text(x-1,y-h,'[_]',blend(pal.snow,pal.shade,.2));put(x,y-h-1,'^',rgb(pal.snow));
+ lanterns.push([x,y-h]);
+}
+function garland(x1:number,y1:number,x2:number,y2:number,sag:number){
+ const length=Math.round(X(x2-x1));
+ for(let i=0;i<=length;i++){
+   const t=i/length,x=X(x1)+i,y=Y(y1+(y2-y1)*t+Math.sin(t*Math.PI)*sag);
+   put(x,y,'~',blend(pal.pine,pal.snow,.25));
+   if(i%3===0)decorations.push({x,y:y+.3,c:'o',color:i%9===0?'#d69b91':'#f4ce91'});
+ }
+}
+function generate(){
+ palette();rng=random(settings.seed);grid=new Array(cols*rows);skyline=new Array(cols).fill(rows);cabins=[];decorations=[];lanterns=[];
+ // The sky itself is a field of colored type, never a painted gradient.
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+ const f=y/rows; if(rng()<.3+pal.dusk*.35)put(x,y,pick('..,`'),blend(pal.sky,pal.horizon,Math.min(1,f*1.8)*(.40+pal.dusk*.5)));
+ }
+ if(settings.scene === 'christmas') {
+ mountain([[.05,.26,1.4],[.28,.32,1.5],[.55,.23,1.6],[.77,.29,1.5],[.97,.20,1.4]],.64,0);
+ mountain([[-.04,.43,1.5],[.16,.35,1.3],[.40,.43,1.4],[.75,.38,1.5],[1,.32,1.3]],.66,1);
+ } else {
+ mountain([[.02,.32,2.1],[.18,.20,1.4],[.37,.28,1.8],[.56,.17,1.65],[.77,.24,1.65],[.96,.31,1.4]],.64,0);
+ mountain([[-.03,.39,1.4],[.20,.29,1.3],[.43,.39,1.8],[.68,.275,1.35],[.9,.35,1.6]],.66,1);
+ mountain([[-.04,.50,1.4],[.10,.37,1.45],[.31,.46,1.3],[.84,.40,1.3],[1.03,.33,1.3]],.70,2);
+ }
+ if(settings.scene === 'christmas') paintChristmas(); else paintAlpine();
  bctx.fillStyle=rgb(pal.sky);bctx.fillRect(0,0,width,height); bctx.font=`bold ${font}px "Courier New",monospace`;bctx.textBaseline='middle'; bctx.textAlign='center';
  // Batch by color to avoid one state switch per character.
  const groups=new Map<string,[string,number,number][]>();
@@ -199,6 +289,9 @@ function overlay(t:number){
  for(const [i,c] of cabins.entries()){
  const warm=1-pal.day*.72; const f=.82+.10*Math.sin(t*1.2+i*7)+.04*Math.sin(t*3.1+i);
  for(const [x,y] of c.windows)glyph(x,y,'#',blend([163,113,63],[255,208,131],f),warm);
+ const amount=settings.christmasLights;
+ if(amount>0){for(let k=1;k<c.w;k+=3){if(hash(k,i+91)>amount)continue;const color=hash(k,i+81)>.8?'#db9a8e':hash(k,i+81)>.65?'#a2c9a6':'#f4ca86';glyph(c.x+k,c.y-c.h+.5,'o',color,(.45+.55*amount)*(.88+.12*Math.sin(t*.35+k+i))*(1-pal.day*.6));}}
+
  for(let k=0;k<18;k++){const x=c.x+c.w*.5+(hash(k,i)-.5)*c.w*1.6,y=c.y+1+hash(k,i+9)*3;glyph(x,y,k%3===0?'_':'.','#d6a96a',warm*.25);}
  const wind=Math.sin(t/85)*.65+Math.sin(t/37)*.2;
  for(let k=0;k<15;k++){
@@ -206,6 +299,15 @@ function overlay(t:number){
  skyOrSmoke(x,y,age<4?'~':age<8?':':'.',blend(pal.snow,pal.far,.42),(1-age/12)*.45);
  }
  }
+ // Decorative lights stay distinct from the everyday glow in cabin windows.
+ const festivity=settings.christmasLights;
+ if(festivity>0)for(const [i,bulb]of decorations.entries()){
+   if(!bulb.fixed && hash(i,100)>festivity)continue;
+   const glow=(bulb.fixed?festivity:.4+.6*festivity)*(1-pal.day*.58)*(.94+.06*Math.sin(t*.25+i));
+   glyph(bulb.x,bulb.y,bulb.c,bulb.color,glow);
+   if(bulb.fixed&&bulb.c==='*'){glyph(bulb.x-1,bulb.y,'.',bulb.color,glow*.3);glyph(bulb.x+1,bulb.y,'.',bulb.color,glow*.3);}
+ }
+ for(const [x,y]of lanterns){glyph(x,y,'*','#f4ce91',1-pal.day*.6);for(let k=0;k<12;k++)glyph(x+(hash(k,x)-.5)*7,y+Y(.055)+hash(k,y)*2,'.','#e4ba79',.3*(1-pal.day*.7));}
  // Snow has three depths; its gusts slowly change direction and strength.
  const gust=Math.sin(t/65)*.8+Math.sin(t/23)*.2,intensity=.65+.35*(.5+.5*Math.sin(t/113));
  const count=Math.round(cols*2.0*settings.snow*intensity);
@@ -236,36 +338,24 @@ function resize(){
 }
 function tick(now:number){requestAnimationFrame(tick);if(document.hidden){last=now;return;}const dt=Math.min(.1,(now-(last||now))/1000);last=now;if(!paused)sim+=dt*settings.motion;
  const minute=settings.clock==='local'?String(Math.floor(Date.now()/60000)):settings.clock;if(minute!==paletteMinute){paletteMinute=minute;dirty=true;}
- if((paused||settings.motion===0)&&!dirty)return;
- if(now-lastDraw<1000/30&&!dirty)return;lastDraw=now-(now-lastDraw)%(1000/30);
+ if((paused||settings.motion===0)&&!dirty&&!forceDraw)return;
+ if(now-lastDraw<1000/30&&!dirty&&!forceDraw)return;lastDraw=now-(now-lastDraw)%(1000/30);
  if(dirty)generate();
  ctx.globalAlpha=1;ctx.fillStyle=rgb(pal.sky);ctx.fillRect(0,0,width,height);
  ctx.save();if(settings.shift){ctx.translate(Math.sin(sim/180)*cw*.65,Math.sin(sim/233)*ch*.4);}
- ctx.drawImage(base,0,0);overlay(sim);ctx.restore();
+ ctx.drawImage(base,0,0);overlay(sim);ctx.restore();forceDraw=false;
  if(settings.brightness<100){ctx.fillStyle=`rgba(0,0,0,${1-settings.brightness/100})`;ctx.fillRect(0,0,width,height);}else if(settings.brightness>100){ctx.fillStyle=`rgba(230,237,255,${(settings.brightness-100)/400})`;ctx.fillRect(0,0,width,height);}
 }
-function save(){try{localStorage.setItem('winter-valley',JSON.stringify(settings));}catch{/* Storage is optional. */}}
-function openSettings(){if(!dialog.open){document.body.classList.add('controls');dialog.showModal();}}
-dialog.addEventListener('close',()=>document.body.classList.remove('controls'));
-for(const name of ['density','brightness','motion','snow','clock','seed','seasonal','shift'] as const){
- const el=document.getElementById(name) as HTMLInputElement|HTMLSelectElement;
- if(el instanceof HTMLInputElement&&el.type==='checkbox')el.checked=settings[name] as boolean;else el.value=String(settings[name]);
- el.addEventListener('input',()=>{
- const value=el instanceof HTMLInputElement&&el.type==='checkbox'?el.checked:['density','brightness','motion','snow'].includes(name)?+el.value:el.value;
- Object.assign(settings,{[name]:value});save();dirty=true;if(name==='density')resize();
- document.querySelector('#brightness-value')!.textContent=`${settings.brightness}%`;
- });
+function applySettings(next: Settings) {
+ const old = settings; settings = normalizeSettings(next); forceDraw = true;
+ if(old.density !== settings.density) resize();
+ if(old.scene !== settings.scene || old.clock !== settings.clock || old.seed !== settings.seed) dirty = true;
+ panel.sync();
 }
-document.querySelector('#brightness-value')!.textContent=`${settings.brightness}%`;
-async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else {await document.documentElement.requestFullscreen();if(dialog.open)dialog.close();}document.querySelector('#display-status')!.textContent='';}catch{openSettings();document.querySelector('#display-status')!.textContent='This browser did not allow fullscreen. Use its fullscreen or kiosk mode, or try again directly on the TV.';}}
-document.querySelector('#fullscreen')!.addEventListener('click',fullscreen);
-addEventListener('fullscreenchange',()=>{document.querySelector('#fullscreen')!.textContent=document.fullscreenElement?'Leave fullscreen':'Enter fullscreen';});
-addEventListener('keydown',e=>{if(dialog.open)return;if(e.key.toLowerCase()==='s'||e.key==='Enter'){e.preventDefault();openSettings();}if(e.key.toLowerCase()==='f'){e.preventDefault();void fullscreen();}if(e.code==='Space'){e.preventDefault();paused=!paused;dirty=true;}});
-canvas.addEventListener('dblclick',fullscreen);
-let longPress:ReturnType<typeof setTimeout>|undefined;
-canvas.addEventListener('pointerdown',()=>{longPress=setTimeout(openSettings,850);});
-for(const event of ['pointerup','pointercancel','pointerleave','pointermove'])canvas.addEventListener(event,()=>clearTimeout(longPress));
+const preferences = new Preferences(settings, applySettings, state => panel.status(state));
+const panel = controls(() => settings, patch => preferences.set(patch), () => { paused = !paused; forceDraw = true; });
 addEventListener('resize',resize);
 resize();requestAnimationFrame(tick);
+void preferences.start().then(() => { if(location.pathname === '/settings' || new URLSearchParams(location.search).has('settings')) panel.open(); });
 // Explicit deterministic preview controls for visual QA; never visible in normal operation.
-if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim})}});
+if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,settings:{...settings}})}});

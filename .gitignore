@@ -5,3 +5,5 @@ dist/
 .env.*
 *.pem
 *.key
+dist-server/
+.data/

@@ -9,19 +9,30 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - run: npm test
       - run: docker build -t winter-wonderland:ci .
       - name: Verify container runtime
         run: |
-          docker run -d --name winter-test --read-only --tmpfs /tmp:size=16m,mode=1777 --cap-drop ALL --security-opt no-new-privileges:true -p 18080:8080 winter-wonderland:ci
+          docker run -d --name winter-test -v winter-settings-ci:/data --read-only --tmpfs /tmp:size=16m,mode=1777 --cap-drop ALL --security-opt no-new-privileges:true -p 18080:8080 winter-wonderland:ci
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://localhost:18080/ | grep -q 'Winter Wonderland'; then exit 0; fi
+            sleep 1
+          done
+          docker logs winter-test
+          exit 1
+      - name: Verify settings survive container replacement
+        run: |
+          curl --fail --silent -X PATCH http://localhost:18080/api/settings -H 'Content-Type: application/json' -H 'If-Match: "0"' --data '{"snow":1.35,"brightness":65,"christmasLights":0.75,"scene":"christmas"}' | grep -q '"snow":1.35'
+          docker rm -f winter-test
+          docker run -d --name winter-test -v winter-settings-ci:/data --read-only --tmpfs /tmp:size=16m,mode=1777 --cap-drop ALL --security-opt no-new-privileges:true -p 18080:8080 winter-wonderland:ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:18080/api/settings | grep -q '"snow":1.35'; then exit 0; fi
             sleep 1
           done
           docker logs winter-test
