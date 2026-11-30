@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -37,3 +41,17 @@ jobs:
           done
           docker logs winter-test
           exit 1
+
+  promote:
+    name: Promote tested main to Portainer
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Advance the deployment branch
+        run: git push origin "${GITHUB_SHA}:refs/heads/deploy"

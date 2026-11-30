@@ -83,6 +83,16 @@ In **Stacks → Add stack → Web editor**, paste `compose.portainer.yaml`. Keep
 
 For an update, rebuild the image, then redeploy/recreate the stack with pulling disabled and the existing volume retained. If the build and Portainer use different Docker endpoints, transfer the image with `docker save` / `docker load` or use your own registry. This configuration targets Docker Standalone, not Swarm.
 
+### Automatic deployment with small changes
+
+Portainer can poll the CI-approved **deploy** branch. On each push to `main`, GitHub runs the application tests, Docker smoke test and settings-volume replacement test. Only after all checks pass does it advance `deploy` to that exact commit. Failed checks leave the running version unchanged.
+
+In Portainer, deploy a **Git repository** stack using this repository, reference `refs/heads/deploy`, and Compose path `compose.gitops.yaml`. Enable GitOps polling at `1m`; leave force redeployment off. Set the stack environment variable `WINTER_BIND` if you want a custom binding, for example `38635` for that host port. The default is 8080. No GitHub or Portainer credentials need to be committed or shared between the two services: Portainer reads the public repository over outbound HTTPS.
+
+The GitOps Compose file builds on your Docker host (`build: .`, `pull_policy: build`) rather than relying on a registry. Each approved source change rebuilds with Docker's cache and replaces the container, retaining `winter-wonderland-settings`. Allow the CI duration, up to one polling interval and the build time for updates. An already-open TV page needs a refresh to load the new artwork code.
+
+To migrate an existing web-editor stack, retain its named settings volume and port binding, then recreate the stack from Git. Export the old Compose file first for rollback. To pause automatic updates, disable GitOps polling in Portainer. Self-hosted installations can continue using the existing manual Compose files.
+
 The container runs as the unprivileged `node` user with a read-only root filesystem, dropped Linux capabilities, bounded logs, a health check and a writable data volume. No cloud services are required.
 
 ## Local development
