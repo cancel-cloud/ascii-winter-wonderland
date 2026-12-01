@@ -19,9 +19,9 @@ async function rpc(s,method,params={},headers={}) {
  return {status:res.status,data:await res.json()};
 }
 const call=(s,name,args={})=>rpc(s,'tools/call',{name,arguments:args});
-test('MCP is opt-in; disabled endpoint and event transport are unavailable',async()=>{
+test('MCP is opt-in; local attraction transport remains available without exposing MCP',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'winter-mcp-off-'));let s;
- try{s=await start(dir,false);assert.equal((await rpc(s,'tools/list')).status,404);assert.equal((await fetch(s.url+'/api/events')).status,404);assert.equal((await fetch(s.url+'/api/control-token')).status,404);assert.equal((await fetch(s.url+'/api/control-info')).status,200);assert.equal((await (await fetch(s.url+'/api/control-info')).json()).enabled,false)}finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+ try{s=await start(dir,false);assert.equal((await rpc(s,'tools/list')).status,404);assert.equal((await fetch(s.url+'/api/events')).status,200);assert.equal((await fetch(s.url+'/api/control-token')).status,404);assert.equal((await fetch(s.url+'/api/control-info')).status,200);assert.equal((await (await fetch(s.url+'/api/control-info')).json()).enabled,false)}finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
 });
 test('MCP authenticates, validates origins/hosts, initializes and discovers tools without disclosing token',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'winter-mcp-auth-'));let s;
@@ -63,9 +63,37 @@ test('one-shot local agent client discovers and calls HTTP MCP without persisten
  const dir=await mkdtemp(join(tmpdir(),'winter-agent-client-'));let s;
  try{s=await start(dir);const tokenFile=join(dir,'agent-token');await writeFile(tokenFile,token,{mode:0o600});
  const run=async(name,args={})=>{const result=await promisify(execFile)(process.execPath,['scripts/call-local-mcp.mjs',name,JSON.stringify(args)],{env:{...process.env,WINTER_MCP_URL:s.url+'/mcp',WINTER_MCP_TOKEN_FILE:tokenFile}});assert(!result.stdout.includes(token));return JSON.parse(result.stdout)};
- const list=await run('list');assert.equal(list.tools.length,7);
+ const list=await run('list');assert.equal(list.tools.length,8);
  const saved=await run('set_winter_settings',{christmasLightsPercent:30});assert.equal(saved.settings.christmasLightsPercent,30);
  assert.equal((await run('get_winter_state')).settings.christmasLightsPercent,30);
  await assert.rejects(run('set_winter_settings',{snowPercent:201}));assert.equal((await run('get_winter_state')).settings.snowPercent,100);
  }finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+});
+
+test('local attractions work without MCP; validate requests and protect cross-origin mutations',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'winter-local-actions-'));let s;
+ try{s=await start(dir,false);
+ for(const attraction of ['train','gift','villagers','yeti','fireworks']){
+  const response=await fetch(s.url+'/api/attractions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({attraction,grand:attraction==='fireworks',variant:2})});assert.equal(response.status,200);assert.equal((await response.json()).event.kind,attraction);
+ }
+ assert.equal((await fetch(s.url+'/api/attractions',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://evil.example'},body:JSON.stringify({attraction:'train'})})).status,403);
+ for(const body of [{attraction:'train',variant:5},{attraction:'fireworks',grand:'yes'},null,{attraction:'unknown'}])assert.equal((await fetch(s.url+'/api/attractions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).status,400);
+ assert.equal((await fetch(s.url+'/api/control-token')).status,404);
+ const events=await (await fetch(s.url+'/api/events')).json();assert(events.events.some(e=>e.kind==='fireworks'&&e.grand&&e.variant===2));
+ }finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+});
+test('MCP saves attraction schedules atomically and triggers the five new attractions',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'winter-mcp-attractions-'));let s;
+ try{s=await start(dir);assert(!(await call(s,'set_winter_settings',{trainMinutes:10,trainEnabled:false,villagersMinutes:15,yetiEnabled:false,giftsEnabled:false,fireworksEnabled:false,scheduleTimezone:'America/New_York'})).data.result.isError);
+ const doc=await (await fetch(s.url+'/api/settings')).json();assert.equal(doc.settings.trainMinutes,10);assert.equal(doc.settings.trainEnabled,false);
+ for(const args of [{trainMinutes:.5},{yetiMinutes:241},{scheduleTimezone:'not-a-zone'},{trainEnabled:1}])assert((await call(s,'set_winter_settings',args)).data.result.isError);
+ assert.deepEqual(await (await fetch(s.url+'/api/settings')).json(),doc);
+ for(const attraction of ['train','gift','villagers','yeti','fireworks'])assert(!(await call(s,'trigger_winter_attraction',{attraction})).data.result.isError);
+ await s.stop();s=await start(dir);assert.deepEqual(await (await fetch(s.url+'/api/settings')).json(),doc);
+ }finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+});
+
+test('saved skater count accepts twenty-five, survives restart, and controls default visits',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'winter-crowd-'));let s;
+ try{s=await start(dir);assert(!(await call(s,'set_winter_settings',{scene:'overlook',skaterCount:25})).data.result.isError);assert((await call(s,'set_winter_settings',{skaterCount:26})).data.result.isError);assert((await call(s,'skate_on_lake',{count:26})).data.result.isError);await s.stop();s=await start(dir);const visit=await call(s,'skate_on_lake');assert.equal(visit.data.result.structuredContent.event.count,25);}finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
 });

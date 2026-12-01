@@ -5,8 +5,16 @@ import { controls } from './controls';
 import { manualControls } from './manual-controls';
 import { HouseLighting } from './house-lights';
 import { drawSleigh } from './sleigh';
+import { skaterRoutePoint,skaterRoutes,fitSkaterToLake,type SkaterRoute } from './skaters-animation';
+import { drawYeti } from './yeti-animation';
+import { drawVillagers, villagersAnimationBounds } from './villagers-animation';
+import { yetiLocalX } from './attraction-stage';
+import type { AttractionStage, StagePoint } from './attraction-stage';
+import { railY, railStart, railEnd } from './train';
 import { WinterEffects } from './events';
 const effects = new WinterEffects();
+let reviewSkaterRoute:SkaterRoute|'mixed'|undefined;
+let skaterGuideKey='',skaterGuidePoints:{x:number;y:number}[]=[];
 
 type Fir = {x:number;y:number;h:number;featured?:boolean};
 type RGB = [number, number, number];
@@ -21,6 +29,7 @@ const base = document.createElement('canvas');
 const bctx = base.getContext('2d')!;
 let cols=340, rows=115, cw=1, ch=1, font=1, grid: (Cell|undefined)[] = [], skyline: number[] = [], cabins: Cabin[] = [];
 let firs: Fir[] = [];
+let attractionStage:AttractionStage={villagerSpots:[],yetiSpots:[],launches:[],occluded:()=>false};
 let decorations: Bulb[] = [], lanterns: [number, number, number][] = [];
 let rng: ()=>number, sim=0, last=0, lastDraw=0, paletteMinute='', paused=false, dirty=true, forceDraw=true;
 let width=1920, height=1080;
@@ -433,13 +442,78 @@ function generate(){
  mountain([[-.03,.39,1.4],[.20,.29,1.3],[.43,.39,1.8],[.68,.275,1.35],[.9,.35,1.6]],.66,1);
  mountain([[-.04,.50,1.4],[.10,.37,1.45],[.31,.46,1.3],[.84,.40,1.3],[1.03,.33,1.3]],.70,2);
  }
+ for(let x=Math.ceil(cols*railStart);x<=cols*railEnd;x++){const y=railY(x,rows,cols,settings.scene);put(x,y+1,x%3?'_':'=',blend(pal.far,pal.snow,.26));if(x%8===0){put(x,y+2,'|',rgb(pal.far));put(x,y+3,'|',rgb(pal.far));}}
+ for(const x of [cols*railStart,cols*railEnd]){const y=railY(x,rows,cols,settings.scene);text(x-2,y-2,'/^^\\',rgb(pal.shade));text(x-2,y-1,'|  |',rgb(pal.rock));}
  if(settings.scene === 'overlook') paintOverlook(); else if(settings.scene === 'christmas') paintChristmas(); else paintAlpine();
+ attractionStage=placeAttractions();
  bctx.fillStyle=rgb(pal.sky);bctx.fillRect(0,0,width,height); bctx.font=`bold ${font}px "Courier New",monospace`;bctx.textBaseline='middle'; bctx.textAlign='center';
  // Batch by color to avoid one state switch per character.
  const groups=new Map<string,[string,number,number][]>();
  grid.forEach((cell,i)=>{if(!cell)return;let g=groups.get(cell.color);if(!g)groups.set(cell.color,g=[]);g.push([cell.c,(i%cols+.5)*cw,(Math.floor(i/cols)+.5)*ch]);});
  for(const [color,cells] of groups){bctx.fillStyle=color;for(const [c,x,y] of cells)bctx.fillText(c,x,y);}
  dirty=false;
+}
+/** Resolve open snow from actual seeded geometry, never put visitors on roofs or lake ice. */
+function placeAttractions():AttractionStage{
+ const inFir=(x:number,y:number,f:Fir)=>{const r=Math.round(y)-(f.y-f.h);return r>=0&&r<f.h-2?Math.abs(x-f.x)<=firSpan(r,f.h)+1:r>=f.h-2&&r<=f.h?Math.abs(x-f.x)<=1.5:false;};
+ const dry=(x:number,y:number,shoreMargin=1.12)=>{
+  if(settings.scene==='overlook')return y/rows>overlookFloor(x/cols)+.01&&lakeMetric(x/cols,y/rows)>shoreMargin;
+  if(y<terrain(x)+3)return false;
+  if(settings.scene==='alpine'){const r=river(y);if(Math.abs(x-r.center)<r.half+3)return false;}
+  return true;
+ };
+ const open=(x:number,y:number,w:number,h:number,allowTrees=false,shoreMargin=1.12)=>{
+  if(x<2||x+w>cols-2||y>rows-2||y-h<0)return false;
+  for(let dx=0;dx<=w;dx+=Math.max(1,w/10))if(!dry(x+dx,y,shoreMargin))return false;
+  if(cabins.some(c=>x<c.x+c.w+3&&x+w>c.x-3&&y>c.y-c.h-c.roof-2&&y-h<c.y+3))return false;
+  if(!allowTrees)for(let yy=y-h;yy<=y;yy+=1)for(let xx=x;xx<=x+w;xx+=1.5)if(firs.some(f=>inFir(xx,yy,f)))return false;
+  return true;
+ };
+ const find=(w:number,h:number,scale:number,depths=[.96,.91,.85,.79,.73]):StagePoint|undefined=>{
+  // Search front to back: foreground figures are readable without enlarging the distant village.
+  for(const ny of depths)for(const nx of [.26,.31,.36,.19,.72,.81,.45,.56]){
+   const x=cols*nx,y=rows*ny;if(open(x,y,w*scale,h*scale))return {x,y,scale};
+  }
+  return undefined;
+ };
+ const original=find(villagersAnimationBounds.right,-villagersAnimationBounds.top,.715*cols/340,[.87,.90,.93,.96,.82,.77]),gift=find(8,5,.9*cols/340);
+ const occluded=(x:number,y:number,p?:StagePoint)=>firs.some(f=>f.y>=(p?.y??rows)&&inFir(x,y,f));
+ const villagerSpots:StagePoint[]=original?[{...original,id:'original',name:'Original snow patch'}]:[];
+ // Marker locations from the user's overlook review; larger figures belong nearer the viewer.
+ const areas=[
+  {id:'left-forest',name:'Left forest clearing',xs:[.105,.12,.135,.15],ys:[.875,.86,.89],scale:.715},
+  {id:'front-center',name:'Front-center snow',xs:[.29,.32,.35,.38],ys:[.95,.965,.98],scale:1.25},
+  {id:'right-shore',name:'Right lakeshore',xs:[.875,.89,.905,.915],ys:[.735,.755,.745],scale:.528},
+  {id:'near-right',name:'Close foreground · larger figures',xs:[.775,.76,.79,.745],ys:[.98,.97,.96],scale:1.55},
+ ];
+ for(const area of areas){
+  const scale=area.scale*cols/340;let chosen:StagePoint|undefined,best=-1;
+  for(const ny of area.ys)for(const nx of area.xs){const p={x:X(nx),y:Math.min(rows-2,Y(ny)),scale,id:area.id,name:area.name};if(!open(p.x,p.y,38*scale,10*scale,true,area.id==='right-shore'?1.025:1.12))continue;
+   let total=0,visible=0;drawVillagers(15,(x,y)=>{total++;if(!occluded(p.x+x*scale,p.y+y*scale,p))visible++;});const score=visible/Math.max(1,total);
+   if(score>best){best=score;chosen=p;}
+  }
+  if(chosen&&best>.72)villagerSpots.push(chosen);
+ }
+ const yetiSpots:StagePoint[]=[];
+ const chooseYeti=(side:'left'|'right')=>{
+  const scale=(side==='right'?.95:.75)*cols/340;
+  const candidates=firs.filter(f=>!f.featured&&f.h>=11*scale&&f.y>rows*(side==='left'?.91:.87)&&f.y<rows&& (side==='left'?f.x/cols>.04&&f.x/cols<.18:f.x/cols>.94&&f.h>rows*.30));
+  let selected:StagePoint|undefined,best=-1;
+  for(const f of candidates)for(let emerge=0;emerge<=36;emerge+=2){
+   const p={x:f.x,y:f.y,scale,flipX:side==='right',emerge,id:side,name:side==='left'?'Left foreground fir':'Right giant foreground fir'};
+   if(![-6,0,12,23+emerge].every(dx=>dry(p.x+(p.flipX?-dx:dx)*scale,p.y)))continue;
+   let total=0,visible=0,inFrame=true;
+   drawYeti(8,(x,y)=>{total++;const xx=p.x+yetiLocalX(x,8,p)*scale,yy=p.y+y*scale;if(xx<1||xx>cols-1||yy<0||yy>rows-1)inFrame=false;if(!occluded(xx,yy,p))visible++;});
+   if(!inFrame)continue;
+   const score=visible/Math.max(1,total)-emerge*.003-Math.abs(p.y/rows-.95)*.4+(side==='right'?f.h/rows*.1:0);
+   if(score>best){best=score;selected=p;}
+  }
+  if(selected)yetiSpots.push(selected);
+ };
+ chooseYeti('left');chooseYeti('right');
+ const villagers=villagerSpots[0],yeti=yetiSpots[0];
+ const launches=cabins.filter(c=>!c.market).filter((_,i)=>i%Math.max(1,Math.floor(cabins.length/5))===0).slice(0,5).map(c=>({x:(c.x+c.w+2)/cols,y:(c.y+2)/rows}));
+ return {gift,villagers,yeti,villagerSpots,yetiSpots,launches,occluded};
 }
 function glyph(x:number,y:number,c:string,color:string,alpha=1,scale=1){const original=ctx.font;if(scale!==1)ctx.font=`bold ${font*scale}px "Courier New",monospace`;ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fillText(c,(x+.5)*cw,(y+.5)*ch);if(scale!==1)ctx.font=original;}
 /** Each cached glow is made solely from individual ASCII characters. */
@@ -561,8 +635,9 @@ function overlay(t:number){
  // A small deer ventures out beside the path, then disappears into the firs.
  const deer=t%310;if(deer>95&&deer<136){const p=(deer-95)/41,x=X(settings.scene==='overlook'?.12+p*.08:.24+p*.13),y=Y(settings.scene==='overlook'?.94:.794);glyph(x,y-1,'Y',rgb(pal.shade),.85);for(const [j,s] of [' /) ', '(oo)', Math.floor(t*2)%2?' /\\ ':' || '].entries())for(let k=0;k<s.length;k++)if(s[k]!==' ')glyph(x+k,y+j,s[k],blend(pal.rock,pal.snow,.3));}
  // A very occasional, quiet seasonal silhouette.
- const sleigh=t%1800;if(settings.seasonal&&sleigh>950&&sleigh<985&&night>.5)drawSleigh(cols,rows,(sleigh-950)/35,t,skyGlyph,.85);
- effects.draw(cols,rows,settings.scene,glyph,skyGlyph,(x,y)=>lakeMetric(x,y)<.90);
+ // Seasonal Santa visits are coordinated by the installation scheduler, shared by connected displays.
+ if(reviewSkaterRoute){const key=`${reviewSkaterRoute}:${cols}:${rows}`;if(key!==skaterGuideKey){skaterGuideKey=key;skaterGuidePoints=[];for(const route of reviewSkaterRoute==='mixed'?skaterRoutes:[reviewSkaterRoute])for(let k=0;k<160;k++)skaterGuidePoints.push(fitSkaterToLake(skaterRoutePoint(route,k/160),cols,rows,(x,y)=>lakeMetric(x,y)<.90));}for(const p of skaterGuidePoints)glyph(p.x*cols,p.y*rows,'.','#e6c68b',reviewSkaterRoute==='mixed'?.10:.4);}
+ effects.draw(cols,rows,settings.scene,glyph,skyGlyph,(x,y)=>lakeMetric(x,y)<.90,attractionStage);
  ctx.globalAlpha=1;
 }
 function pickMoon(x:number,y:number){return ['@','O','o',':'][Math.floor(hash(x,y)*4)];}
@@ -598,6 +673,18 @@ const preferences = new Preferences(settings, applySettings, state => panel.stat
 const panel = controls(() => paused?{...settings,motion:0}:settings, patch => { if('motion' in patch){paused=false;forceDraw=true;}preferences.set(patch); }, () => { paused = !paused; forceDraw = true; panel.sync(); }, () => paused);
 addEventListener('resize',resize);
 resize();requestAnimationFrame(tick);
-void preferences.start().then(() => { void effects.start(()=>{forceDraw=true;},()=>{void preferences.refresh();});void manualControls(()=>settings);if(location.pathname === '/settings' || new URLSearchParams(location.search).has('settings')) panel.open(); });
+void preferences.start().then(async () => {
+ const review=new URLSearchParams(location.search).get('review');
+ if(review==='skaters'){
+  applySettings({...settings,scene:'overlook',density:340,motion:1,clock:'21.5'});
+  const {skaterReview}=await import('./skater-review');
+  skaterReview({play:(age,seed,count)=>{effects.preview('skater',age,0,settings.villagersMinutes,seed,count);forceDraw=true;},seek:age=>{effects.seek('skater',age);forceDraw=true;},pause:value=>{paused=value;forceDraw=true;},age:()=>effects.stats().find(e=>e.kind==='skater')?.age??0,guide:route=>{reviewSkaterRoute=route;forceDraw=true;}});
+ }else if(review==='villagers'||review==='yeti'){
+  applySettings({...settings,scene:'overlook',density:340,motion:1,clock:'21.5'});
+  const {placementReview}=await import('./placement-review');
+  placementReview({kind:review,canvas,stage:()=>attractionStage,grid:()=>({cols,rows}),buildersMinutes:()=>settings.villagersMinutes,play:(kind,age,placement)=>{effects.preview(kind,age,placement,settings.villagersMinutes);forceDraw=true;},seek:(kind,age)=>{effects.seek(kind,age);forceDraw=true;},paused:value=>{paused=value;forceDraw=true;},age:kind=>effects.stats().find(e=>e.id===`review-${kind}`)?.age??0,bounds:kind=>kind==='yeti'?{left:-6,right:24,top:-12,bottom:1}:villagersAnimationBounds});
+ }else void effects.start(()=>{forceDraw=true;},()=>{void preferences.refresh();});
+ void manualControls(()=>settings);if(location.pathname === '/settings' || new URLSearchParams(location.search).has('settings')) panel.open();
+});
 // Explicit deterministic preview controls for visual QA; never visible in normal operation.
-if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{waterAt:(x:number,y:number)=>settings.scene==='overlook'&&lakeMetric(x,y)<1,setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,lightCache:lightAtlas.size,decorations:decorations.length,events:effects.stats(),houseLighting:houseLighting.snapshot(cabins.length,performance.now()/1000),featuredLights:decorations.filter(b=>b.featured).length,paused,buildings:cabins.map(({x,y,w,h,roof,market})=>({x,y,w,h,roof,market:!!market})),trees:firs.map(f=>({...f})),settings:{...settings}})}});
+if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{waterAt:(x:number,y:number)=>settings.scene==='overlook'&&lakeMetric(x,y)<1,setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},setEventAge:(kind:string,age:number)=>{effects.seek(kind,age);forceDraw=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,lightCache:lightAtlas.size,decorations:decorations.length,events:effects.stats(),houseLighting:houseLighting.snapshot(cabins.length,performance.now()/1000),featuredLights:decorations.filter(b=>b.featured).length,paused,buildings:cabins.map(({x,y,w,h,roof,market})=>({x,y,w,h,roof,market:!!market})),trees:firs.map(f=>({...f})),attractionStage:{gift:attractionStage.gift,villagers:attractionStage.villagers,yeti:attractionStage.yeti,villagerSpots:attractionStage.villagerSpots,yetiSpots:attractionStage.yetiSpots,launches:attractionStage.launches},settings:{...settings}})}});

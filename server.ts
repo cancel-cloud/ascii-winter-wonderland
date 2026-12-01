@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile, mkdir, open, rename, unlink } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { createAttractions } from './attractions.js';
 import { createWinterMcp } from './mcp.js';
 import { defaults, normalizeSettings, validatePatch, schemaVersion, type SettingsDocument } from './src/settings.js';
 
@@ -54,7 +55,8 @@ async function updateSettings(patch: Partial<import('./src/settings.js').Setting
  const write = writes.then(async () => { const next = { schemaVersion, revision: document.revision + 1, initialized: true, settings: { ...document.settings, ...patch } }; await persist(next); document = next; result = next; });
  writes = write.catch(() => {}); await write; return result!;
 }
-const mcp = await createWinterMcp({ read: () => document, update: updateSettings });
+const attractions = await createAttractions(dataDir,()=>document.settings);
+const mcp = await createWinterMcp({ read: () => document, update: updateSettings, attractions });
 const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -65,7 +67,16 @@ const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, 
     if (url.pathname === '/mcp') { await mcp.handle(req, res); return; }
     if (url.pathname === '/api/control-token') { if (!mcp.enabled) throw new HttpError(404, 'Not found.'); if (req.method !== 'GET') throw new HttpError(405, 'Use GET.'); json(res, 200, { token: mcp.connectionToken() }); return; }
     if (url.pathname === '/api/control-info' && req.method === 'GET') { json(res, 200, mcp.info()); return; }
-    if (url.pathname === '/api/events') { if (!mcp.enabled) throw new HttpError(404, 'Not found.'); if (req.method !== 'GET') throw new HttpError(405, 'Use GET.'); json(res, 200, mcp.events()); return; }
+    if (url.pathname === '/api/events') { if (req.method !== 'GET') throw new HttpError(405, 'Use GET.'); json(res, 200, mcp.events()); return; }
+    if (url.pathname === '/api/attractions') {
+      if(req.method!=='POST')throw new HttpError(405,'Use POST.');
+      if(req.headers.origin&&req.headers.origin!==`http://${req.headers.host}`&&req.headers.origin!==`https://${req.headers.host}`)throw new HttpError(403,'Use this installation.');
+      if(!req.headers['content-type']?.startsWith('application/json'))throw new HttpError(415,'Use application/json.');
+      const input=await body(req) as Record<string,unknown>;
+      if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['attraction','grand','variant'].includes(k))||!['train','gift','villagers','yeti','fireworks','clear'].includes(input.attraction as string)||('grand'in input&&typeof input.grand!=='boolean')||('variant'in input&&(!Number.isInteger(input.variant)||Number(input.variant)<0||Number(input.variant)>4)))throw new HttpError(400,'Unknown attraction.');
+      if(input.attraction==='clear'){attractions.clear();json(res,200,{cleared:true});return;}
+      json(res,200,{event:attractions.trigger(input.attraction as 'train',input.grand===true,input.variant as number|undefined)});return;
+    }
     if (url.pathname === '/connect' && !mcp.enabled) throw new HttpError(404, 'Not found.');
     if (url.pathname === '/health') { json(res, 200, { status: 'ok' }); return; }
     if (url.pathname === '/api/settings') {
@@ -101,4 +112,4 @@ const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, 
   }
 });
 server.listen(Number(process.env.PORT || 8080), '0.0.0.0', () => { const address = server.address(); console.log(`Winter Wonderland listening on ${address && typeof address === 'object' ? address.port : process.env.PORT}`); });
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => server.close(() => process.exit(0)));
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { void attractions.close().then(()=>server.close(() => process.exit(0))); });

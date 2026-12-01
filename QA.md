@@ -126,3 +126,70 @@ The original production container was built and deployed successfully through Po
 ## Limits
 
 The automated Chrome environment denied fullscreen API requests with `TypeError: not granted`; the helpful fallback message was verified. Actual television fullscreen entry, long-press on a physical touch screen, and multi-day TV operation remain unverified. The lighting schedule is artistic rather than astronomical. No external fonts, images, audio, analytics or production npm packages are required.
+
+## 2026-12-01 — Local Alpine attractions review
+
+Local feature branch only; no push or homelab deployment.
+
+- `npm test`: 18 passed, 0 failed. Covers legacy defaults, schedule validation/persistence, midnight timezone/viewer gating, duplicate prevention, bounded gift lifetime, local actions with MCP disabled, and HTTP MCP schedule controls.
+- Production Docker image built and local service started healthy on loopback port 4180. Changed train/Yeti/fireworks settings, replaced the container with its existing separate local volume, confirmed the complete saved document matched, then restored the original values.
+- Browser inspected at 1920×1080, 3840×2160 (night and sunrise), and 390×844. Centered settings fit the viewport without horizontal overflow; backdrop computes as fully transparent. House-light button toggled saved lighting; H left it unchanged. Train, gift and grand-show buttons produced their corresponding events.
+- Dedicated local Docker clock simulation at January 1 midnight produced grand fireworks and the centered greeting. The pure scheduler tests also check late arrival at 00:20 and removal at 00:30. This changes only the QA process clock, never the Mac or homelab clock.
+- Agents built independent manually triggered villagers, Yeti and five-variant fireworks studies under `prototypes/`; reusable renderers integrated locally. The villagers preview includes the helper carrying the head. Grand fireworks have an opening salvo, pauses and a finale. User visual review remains open.
+- Ignored local evidence: `.local/work/attractions-all-1080.png`, `attractions-4k-night.png`, `attractions-4k-sunrise.png`, `settings-mobile.png`, `settings-final-1080.png`, `newyear-midnight-final.png`, and per-agent screenshots under `.local/work/{villagers,yeti,fireworks}/`.
+
+Temporary events expire by wall clock and clear on container restart. The 15-minute parcel period was checked through its event timestamps, not by waiting 15 real minutes. Saved configuration survives restart; original hardware TV-remote behavior remains dependent on the TV browser forwarding keys. Loopback previews are reachable from this Mac, not the television.
+
+## 2026-12-01 — Review feedback: scale, villagers and continuous celebrations
+
+Supersedes the initial 45-second nightly / three-minute grand timing above.
+
+- Villagers redesigned as compact bundled rear-view figures without drawn faces. Bounds reduced to 38×11 study cells. Actual placement now uses a smaller open foreground patch; Yeti artwork retained and its tree selected using emerged-pose visibility plus dry-ground checks.
+- Added explicit `/?review=villagers` and `/?review=yeti` views showing the actual landscape, size and occlusion. They open paused at a visible pose; replay, pause, seek and outline controls operate only on that browser. Browser checks confirmed unchanged settings documents before/after opening both views. Inspected at 1080p and 4K.
+- Fireworks source and compiled standalone preview share the same renderer. Nightly lasts 15 seconds with staggered waves. Grand lasts 900 seconds, continuously alternating low/high-density waves. Final shells finish their ascent and bloom before expiry. The fixed greeting renders above fireworks; manual grand uses a matching 900-second greeting, while automatic New Year retains its 00:30 deadline.
+- `npm test`: 20 passed, 0 failed. New regression samples every 0.5 seconds of the complete timelines for default and all five selected variants: no empty output, no empty sky after initial ascent, bounded glyph work, visible final fade and zero output at expiry. Manual grand lifetime also checked server-side.
+- Local production Docker image rebuilt and healthy. Headed browser verified nightly status becomes “Show finished” at 00:15, grand timeline reports 05:00/15:00 and 14:40/15:00, actor replay runs from its initial pose, and the final greeting stays centered in the real scene.
+- Evidence under ignored `.local/work/`: `villagers-in-scene-final.png`, `yeti-in-scene-v2-4k.png`, `fireworks-v2-five-minutes.png`, `newyear-centered-v2.png`. The long show was sampled/seeked, not watched for 15 minutes wall clock. User artistic approval remains pending. No push or homelab changes.
+
+## 2026-12-01 — Marked alternate locations and tighter New Year cadence
+
+- Retained the approved original snowman spot; added left clearing, front-center, right lakeshore and close foreground candidates using the user's annotated screenshot. Default overlook exposes all five. Close foreground figures use scale 1.05 versus 0.65 at the original location; distant lakeshore figures use 0.48. Placement remains dry and clear of roofs, with foreground bough occlusion.
+- Added the giant bottom-right fir as a second Yeti origin. Its movement and glyphs are mirrored inward, with enough travel to emerge beyond the wider branches. Original left placement and artwork retained. Event IDs deterministically vary normal visit locations, keeping a visit fixed across frames/displays.
+- Review pages now offer Spawn location and Next location; `&spot=N` links directly to an option. Browser inspected all five snowman options and the right Yeti at 1080p, plus close foreground and right Yeti at 4K. Sampled feet across every snowman footprint stayed outside lake water.
+- New Year launch intervals are 0.48–0.86 seconds through the launch phase, followed by the natural final bloom. Nightly launch timings are explicitly regression-checked against the approved sequence and were not changed. Renderer remains bounded at 16 active shells; agent sampling measured a peak 1,731 glyph calls/frame.
+- `npm test`: 23 passed, 0 failed. Includes stable/varying placement selection, inward Yeti travel, maximum New Year launch interval, unchanged nightly choreography, full timeline coverage and existing persistence/auth checks. Latest local Docker build is healthy; no push or homelab deployment.
+- Ignored screenshots: `.local/work/villager-spot-{0..4}.png`, `villager-near-right-4k.png`, `yeti-right-giant-fir.png`, `yeti-right-giant-fir-4k.png`. User visual review remains open.
+
+## 2026-12-01 — Depth-dependent snowman sizing
+
+- Increased original, left-clearing and right-lakeshore scales by exactly 10% (0.715, 0.715 and 0.528 at density 340).
+- Increased front-center scale from 0.85 to 1.25, and close foreground from 1.05 to 1.55 (about 47–48% larger). The closest placement remains largest. Expanded the candidate search slightly to keep the larger footprints clear of buildings and within the frame.
+- Ran application tests and rebuilt the local production Docker container. Browser inspected all five locations at 1080p; all five remain available. Evidence: `.local/work/scale-villager-{original,left-forest,front-center,right-shore,near-right}.png`. No push or homelab deployment.
+
+## 2026-12-01 — Greeting fly-in and interval-based snowman lifetime
+
+- New Year greeting now shares a reusable entrance renderer between the app and fireworks preview: a larger sky message flies in from the left for 12 seconds and then holds. It does not fly out. Manual show and automatic 00:30 deadlines are retained.
+- Finished snowman now remains alone for 80% of the saved builder interval, after the 24-second building/departure sequence. Default eight-minute interval: 384 seconds alone, 408 seconds total. Both manual and automatic visits calculate this at event creation. Previously, the fixed 110-second event left about 86 seconds alone.
+- Added Finished snowman alone review button, full-duration review timeline, duration explanation and `&finished` direct link.
+- `npm test`: 25 passed, zero failed. New tests cover banner entry and stable hold, plus snowman lifetime at 1-, 8- and 15-minute intervals. Local production Docker build healthy. Browser verified fly-in/settled frames, and finished-state preview at age 30 with a 408-second timeline. Evidence: `.local/work/newyear-flying-in.png`, `newyear-arrived.png`, `snowman-alone-preview.png`.
+- Local-only; no push or homelab changes.
+
+## 2026-12-01 — Rightward text exit, snowman collapse, and deliberate skating routes
+
+- New Year banner enters from the left, holds, and exits completely off the right during its final 12 seconds. The helper uses each event's actual deadline (900-second manual show or automatic 00:30 greeting). Fireworks study uses the same compiled helper; `?grand&at=890` previews the exit.
+- Life in the valley settings now show the calculated standing duration, the 80% rule, 24-second construction and five-second collapse. Snowman's completed standing phase remains the full 80%, followed by a five-second tumble/slump/settling sequence. Default eight-minute interval now totals 413 seconds. Added a collapse review button and direct `&collapse` review link.
+- Villagers sub-agent produced four skating routes: shoreline oval, closed S, figure eight, broad crescent. Integrated with event-stable selection and staggered skater phases. Actual-scene review at `/?review=skaters`; standalone overview/close-up at loopback port 4186. Guide, route/count controls, playback and timeline checked in headed browser. All four routes inspected with four skaters on the real lake.
+- `npm test`: 27 passed, zero failed. New regression checks snowman falling/fading/expiry; text left entry/right exit; all four routes closing and keeping skater glyphs inside lake margins at 240/340/440 densities and 10/45/120-second durations. Local production container rebuilt and healthy.
+- Browser verified settings text, watched five-second collapse, and captured all four in-scene skating paths. Agent additionally sampled 10,000 route points and full-silhouette margins; reported maximum lake metric 0.729 against allowed 0.90. Evidence: `.local/work/snowman-collapse-middle.png`, `skating-{Shoreline-oval,Gentle-S-loop,Figure-eight,Broad-arc}.png` and `.local/work/skaters/`.
+- Local-only; no push, production deployment or permanent coding-agent registration.
+
+## 2026-12-01 — Solid collapse, three people studies, and full-lake crowds
+
+- Replaced alpha collapse with opaque, deduplicated character cells: head falls first, middle follows, base compacts and a ground pile shrinks. No alpha fade. Frozen-clock browser pixel sampling at 0.05-second intervals over the five-second collapse and one second afterward found first disappearance at age 413 and no reappearance. Earlier moving-background sampling was inconclusive; this is a bounded closest-foreground check, not a claim about every possible device.
+- Completed event IDs are remembered temporarily, and event polling is serialized. Delayed responses cannot reinsert an already-completed event. Added a regression for the completion guard.
+- User-requested new agent produced three independent people-style drafts at loopback port 4187 (Alpine coats, knit silhouette, gliding gesture), enlarged and approximate real scale. These remain review drafts; none selected or applied automatically.
+- Villagers agent rebuilt skating around 20 varied routes and mixed crowds up to 25, with individual speed/direction/phase, continuous body lean, strides and scarf motion. Full-scene preview defaults to 25 and offers Mixed crowd plus 20 route options. Guide fitting is cached. Character art remains provisional.
+- Added saved `skaterCount` 1–25 (default 8), settings slider and MCP field. K/menu uses saved count for a 90-second visit; MCP accepts explicit 1–25. Persistence across server restart and rejection of 26 are covered by regression tests.
+- The first actual-glyph safety regression caught a shoreline inlet missed by the agent's corner-only checks. Agent expanded fitting to a buffered grid covering the complete moving figure; actual marks now pass all routes, densities and durations. No partial-person clipping is used.
+- `npm test`: 30 passed, zero failed. Production Docker rebuilt locally. Browser verified 25-person in-scene preview, 21 selector entries (mixed + 20), count slider maximum 25, and ~60 requestAnimationFrame callbacks/sec over a two-second check while playing (the app's landscape renderer remains capped at 30 fps; this is not a TV performance guarantee).
+- Evidence: `.local/work/collapse-solid-{0,1.2,2.5,4.4}.png`, `full-lake-25-skater-scene.png`, `full-lake-tests.log`, `.local/work/people-styles/final.png`, `.local/work/skaters/crowd-25.png`. Preview servers 4186 and 4187 left available for user review. No push or homelab deployment.

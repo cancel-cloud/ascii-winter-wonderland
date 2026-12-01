@@ -2,7 +2,7 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY tsconfig.json tsconfig.server.json index.html connect.html server.ts mcp.ts vite.config.ts ./
+COPY tsconfig.json tsconfig.server.json index.html connect.html server.ts mcp.ts attractions.ts vite.config.ts ./
 COPY src ./src
 RUN npm run build
 

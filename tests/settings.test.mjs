@@ -28,7 +28,7 @@ test('sliders persist across process/image restarts and do not get replaced by n
     server = await start(directory);
     const initial = await (await fetch(server.url + '/api/settings')).json();
     assert.equal(initial.revision, 0);
-    const response = await patch(server, 0, { brightness: 65, snow: 1.45, christmasLights: 1.65, scene: 'overlook' });
+    const response = await patch(server, 0, { brightness: 65, snow: 1.45, christmasLights: 1.65, scene: 'overlook', trainMinutes: 5, yetiEnabled: false, scheduleTimezone: 'Pacific/Auckland', fireworksEnabled: false });
     assert.equal(response.status, 200);
     const stored = await response.json(); assert.equal(stored.revision, 1);
     assert.equal((await readdir(directory)).filter(f => f.endsWith('.tmp')).length, 0);

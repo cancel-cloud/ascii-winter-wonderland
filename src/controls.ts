@@ -1,3 +1,4 @@
+import {snowmanAloneSeconds,formatSnowmanTime} from './snowman-timing';
 import type { Settings } from './settings';
 type Element = HTMLInputElement | HTMLSelectElement;
 export function controls(get: () => Settings, update: (patch: Partial<Settings>) => void, pause: () => void, isPaused: () => boolean = () => false) {
@@ -5,24 +6,27 @@ export function controls(get: () => Settings, update: (patch: Partial<Settings>)
   const canvas = document.querySelector<HTMLCanvasElement>('#world')!;
   const launcher = document.querySelector<HTMLButtonElement>('#settings-launcher')!;
   const percent = ['snow', 'motion', 'christmasLights', 'houseLights'];
-  const fields = ['moon', 'houseLights', 'scene', 'density', 'brightness', 'motion', 'snow', 'christmasLights', 'clock', 'seed', 'seasonal', 'shift'] as const;
+  const fields = ['moon', 'houseLights', 'skaterCount', 'scene', 'density', 'brightness', 'motion', 'snow', 'christmasLights', 'clock', 'seed', 'seasonal', 'shift', 'trainEnabled', 'trainMinutes', 'villagersEnabled', 'villagersMinutes', 'yetiEnabled', 'yetiMinutes', 'giftsEnabled', 'fireworksEnabled', 'scheduleTimezone'] as const;
   function sync() {
+    document.querySelector('#snowman-duration')!.textContent=`Finished snowman stays alone for ${formatSnowmanTime(snowmanAloneSeconds(get().villagersMinutes))} — 80% of the selected ${get().villagersMinutes}-minute spawn interval. Then it collapses over 5 seconds. Building takes 24 seconds.`;
+    const houses=document.querySelector<HTMLButtonElement>('#house-toggle');if(houses)houses.textContent=get().houseLights>0?'Turn house lights off':'Turn house lights on';
     for (const key of fields) {
       const el = document.getElementById(key) as Element;
       const value = get()[key];
       if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = value as boolean;
-      else { if(key==='clock' && el instanceof HTMLSelectElement && ![...el.options].some(o=>o.value===String(value))) { const option=new Option(`${String(value)} h (MCP)`,String(value));el.add(option); } el.value = String(percent.includes(key) ? Math.round((value as number) * 100) : value); }
+      else { if(['clock','trainMinutes','villagersMinutes','yetiMinutes'].includes(key) && el instanceof HTMLSelectElement && ![...el.options].some(o=>o.value===String(value))) { const option=new Option(key==='clock'?`${String(value)} h`:`${String(value)} minutes`,String(value));el.add(option); } el.value = String(percent.includes(key) ? Math.round((value as number) * 100) : value); }
       const output = document.getElementById(key + '-value');
-      if (output) output.textContent = key === 'motion' && isPaused() ? 'Paused' : `${percent.includes(key) ? Math.round((value as number) * 100) : value}%`;
+      if (output) output.textContent = key === 'motion' && isPaused() ? 'Paused' : key==='skaterCount'?`${value} skaters`:`${percent.includes(key) ? Math.round((value as number) * 100) : value}%`;
     }
   }
   for (const key of fields) {
     const el = document.getElementById(key) as Element;
-    el.addEventListener('input', () => {
+    el.addEventListener(key==='scheduleTimezone'?'change':'input', () => {
       let value: string | number | boolean = el.value;
       if (el instanceof HTMLInputElement && el.type === 'checkbox') value = el.checked;
       else if (percent.includes(key)) value = +el.value / 100;
-      else if (key === 'density' || key === 'brightness') value = +el.value;
+      else if (key === 'density' || key === 'brightness' || key === 'skaterCount' || key.endsWith('Minutes')) value = +el.value;
+      if(key==='scheduleTimezone'){try{new Intl.DateTimeFormat('en',{timeZone:String(value)});el.setCustomValidity('');}catch{el.setCustomValidity('Enter an IANA timezone, e.g. Europe/Berlin');el.reportValidity();return;}}
       update({ [key]: value });
     });
   }

@@ -22,7 +22,7 @@ Open `http://YOUR-SERVER-IP:8080` on the TV. Change the host side of the port ma
 
 ## TV remote controls
 
-There is no permanent toolbar. Press **OK/Select** to open the settings panel in the upper-left corner. The landscape stays fully visible and updates immediately.
+There is no permanent toolbar. Press **OK/Select** to open the centered settings page. The backdrop stays clear and changes update the landscape immediately.
 
 | Remote button | Action |
 | --- | --- |
@@ -42,6 +42,22 @@ Sliders control snowfall (0–200%), brightness (15–120%), Christmas lights (0
 Open `http://YOUR-SERVER-IP:8080/settings` on a phone or another computer. The controller changes the same saved settings as the television. Other open screens pick up changes within approximately four seconds. Each TV still uses its own local clock when Follow local time is selected.
 
 The Christmas lights slider controls tree decorations, festive garlands and roof lights. The normal 100% setting has a stronger luminous core; 100–200% adds extra glow without changing your saved base preference. Bright ASCII cores give them a warm glow. Distant village bulbs use compact points so they do not cover roofs or resemble floating rings, while individual bulbs blink on staggered 4.8–8 second cycles. The tall centerpiece tree has larger, saturated gold, ruby, emerald and ice-blue bulbs with rolling 3.8–6.6 second twinkle waves. The tree-top star and lanterns remain steadier; Still mode and pause freeze the light animation. The motion slider displays Paused when locally paused; adjusting it resumes animation. Everyday cabin windows and lanterns keep their warm glow even when Christmas decorations are turned off.
+
+## Scheduled life in the valley
+
+The centered **Life in the valley** settings section enables/disables visits and saves train, builder and Yeti intervals. Intervals run on clock-aligned boundaries (for example 15 minutes means :00/:15/:30/:45), with no replay of missed visits. Only an actively polling display counts as a viewer; hidden tabs stop polling. A phone open on the landscape/controller also counts as a viewer. The default schedule timezone is **Europe/Berlin**; change it to your installation's IANA timezone. Scheduling is independent of the landscape's time-of-day override and animation speed.
+
+Each midnight, an open display gets a 15-second fireworks show in staggered waves. On January 1 it gets a 15-minute grand celebration with continuous launches every 0.48–0.86 seconds and alternating density, and a larger **HAPPY NEW YEAR** sky message flies in from the left over 12 seconds, holds centered, then flies out to the right during the final 12 seconds before 00:30. Opening the display during that half hour still shows the greeting until the original deadline. Schedule receipts in `/data/schedule.json` prevent duplicate midnight shows after reload/restart.
+
+The distant Alpine train travels along a mountain shelf. Snowman builders and gifts use open snow patches checked against generated buildings, firs and water; the Yeti hides behind a foreground fir. A scene/seed with no suitable patch omits that character rather than drawing it on a roof or in water. Manual attraction buttons override automatic enable switches. **Toggle house lights** is an explicit button, with no H keyboard shortcut; windows fade independently.
+
+Santa's single flyby delivers a gift when gift delivery is enabled. The parcel visibly falls to snow, sparkles occasionally, and remains for **15 minutes after landing**. The dedicated gift-delivery button always requests a delivery. Seasonal visits run every 30 minutes while a display is open. Gifts and other temporary attractions expire by wall clock and clear on container restart; their configuration survives upgrades.
+
+For actual in-scene scale and tree occlusion, open `/?review=villagers` or `/?review=yeti`. These review pages open paused at a visible pose; Replay, Pause and a timeline let you inspect the complete sequence. They do not save preferences or send events to other displays. Villagers use small rear-view winter coats and hats rather than cartoon faces; their open foreground patch is checked against terrain. The Yeti keeps its original artwork and can emerge behind the left fir or the giant bottom-right fir, walking inward from the right. Snowman visits choose among the original patch, left clearing, front-center snow, right lakeshore, and a larger close-foreground scene when those areas are clear for the current landscape seed. Each visit keeps its chosen location. The villagers leave after 24 seconds; the finished snowman then remains alone for 80% of the saved builder interval (an 8-minute interval gives 6 minutes 24 seconds alone). The interval is captured when the visit starts. It then collapses from head to torso to base into opaque loose snow over five seconds. The pile shrinks into the ground without alpha fading. The Life in the valley settings section shows the calculated standing time and the 80% rule. The review’s Finished snowman alone and Preview collapse buttons skip directly to those states. The review page’s Spawn location selector and Next location button inspect every available spot.
+
+For skating in the actual scene, open `/?review=skaters`: select Mixed crowd or one of twenty varied routes, choose 1–25 skaters, show the route guide, replay or seek. Normal visits mix individually seeded routes, speeds, directions and phases across most of the ice. Leaning, limb strokes and scarf movement animate independently. Whole moving silhouettes are fitted to the irregular lake boundary. Saved Skaters per visit (1–25) controls the settings button and keyboard K; MCP can supply an explicit count. Character styling is provisional while three separate studies under prototypes/people-styles await selection.
+
+For enlarged local animation studies, serve `prototypes/villagers`, `prototypes/yeti` or `prototypes/fireworks` with a local static server. Each provides manual playback controls and an optional terrain guide; the studies deliberately enlarge figures for review.
 
 ## Settings that survive upgrades
 
@@ -136,6 +152,10 @@ node scripts/call-local-mcp.mjs set_winter_settings '{"scene":"overlook","christ
 node scripts/call-local-mcp.mjs skate_on_lake '{"count":2,"durationSeconds":60}'
 node scripts/call-local-mcp.mjs santa_flyby '{"passes":2}'
 
+# Trigger a scheduled attraction now, independent of its automatic enable switch.
+node scripts/call-local-mcp.mjs trigger_winter_attraction '{"attraction":"train"}'
+node scripts/call-local-mcp.mjs trigger_winter_attraction '{"attraction":"fireworks","grand":true}'
+
 # Fly a message or the locally mounted portrait, then clear temporary events.
 node scripts/call-local-mcp.mjs sky_banner '{"text":"HAPPY WINTER","durationSeconds":25}'
 node scripts/call-local-mcp.mjs fly_ascii_portrait '{"durationSeconds":25}'
@@ -150,7 +170,7 @@ An agent with native HTTP MCP support can instead connect explicitly to the same
 
 ### Buttons, keyboard and token
 
-On an MCP-enabled installation, press **S** or **Enter** to open settings, then expand **Just for fun · local controls**. Buttons trigger an ice skater, Santa once/twice, the local portrait, your sky message, or clearing all temporary effects. Skating requires Mountain overlook; an unavailable action reports its reason. The buttons use the same validated HTTP MCP tools as other clients.
+Press **S** or **Enter** to open settings, then use **Just for fun · play something now**. Train, snowman builders, Yeti, gift delivery, fireworks and the explicit house-light toggle work without enabling MCP. On an MCP-enabled installation, additional buttons are available. Buttons trigger an ice skater, Santa once/twice, the local portrait, your sky message, or clearing all temporary effects. Skating requires Mountain overlook; an unavailable action reports its reason. The buttons use the same validated HTTP MCP tools as other clients.
 
 | PC key | Action |
 | --- | --- |
@@ -164,20 +184,20 @@ On an MCP-enabled installation, press **S** or **Enter** to open settings, then 
 | **B** | Fly the message entered in settings; default HAPPY WINTER. |
 | **X** | Clear temporary effects without changing preferences. |
 | **M** | Cycle sunlit moon, dark disk and hidden moon. |
-| **H** | Fade house lights off/on independently of Christmas lights. |
 
 Event shortcuts work with the settings menu closed and ignore text fields, Ctrl/Command/Alt combinations and held-key repeats. On a TV remote, use Up/Down to move, Left/Right to adjust, OK to activate and Back to close. House-light and moon settings are also available under **More options**.
 
-For this single-person local installation, **MCP connection → Show MCP token** in the menu and **Show MCP token** on `/connect` reveal the token on demand, with a copy button. Closing the settings dialog hides and clears the displayed value. The token is not put into URLs, QR codes, browser storage, source or logs. `/api/control-token` is available only when MCP is enabled, uses no-store responses and the existing Host/Origin checks. This intentionally allows the trusted local display to reveal its own token; the normal MCP endpoint still requires bearer authentication. MCP-disabled installations expose neither these event controls nor the token endpoint.
+For this single-person local installation, **MCP connection → Show MCP token** in the menu and **Show MCP token** on `/connect` reveal the token on demand, with a copy button. Closing the settings dialog hides and clears the displayed value. The token is not put into URLs, QR codes, browser storage, source or logs. `/api/control-token` is available only when MCP is enabled, uses no-store responses and the existing Host/Origin checks. This intentionally allows the trusted local display to reveal its own token; the normal MCP endpoint still requires bearer authentication. MCP-disabled installations retain the local attraction controls but do not expose the token endpoint or MCP tools.
 
 | Tool | Arguments / behavior |
 | --- | --- |
 | `get_winter_state` | Current preferences in percentages, active events and portrait availability. |
-| `set_winter_settings` | Any supplied `snowPercent` 0–200, `brightnessPercent` 15–120, `christmasLightsPercent` 0–200, `animationPercent` 0–100, `houseLightsPercent` 0–100, `moon` = `lit`/`dark`/`off`, `scene`, or `timeOfDay` = `local`, `HH:MM`, or numeric hour 0–24. Saves only supplied values. |
-| `skate_on_lake` | `count` 1–4, `durationSeconds` 10–120. Requires `overlook`; does not switch scenery automatically. |
+| `set_winter_settings` | Any supplied `snowPercent` 0–200, `brightnessPercent` 15–120, `christmasLightsPercent` 0–200, `animationPercent` 0–100, `houseLightsPercent` 0–100, `moon` = `lit`/`dark`/`off`, `scene`, or `timeOfDay` = `local`, `HH:MM`, or numeric hour 0–24. Also accepts `trainEnabled`, `trainMinutes`, `villagersEnabled`, `villagersMinutes`, `yetiEnabled`, `yetiMinutes`, `giftsEnabled`, `fireworksEnabled`, `skaterCount` 1–25, and `scheduleTimezone`. Intervals are integer minutes 1–240. Saves only supplied values. |
+| `skate_on_lake` | `count` 1–25 (defaults to saved `skaterCount`), `durationSeconds` 10–120. Requires `overlook`; does not switch scenery automatically. |
 | `santa_flyby` | `passes` 1 or 2. Bypasses the rare automatic visit schedule. |
 | `fly_ascii_portrait` | `durationSeconds` 10–60; uses the locally mounted ASCII asset. |
 | `sky_banner` | `text`: 1–48 printable ASCII characters; `durationSeconds` 10–60. |
+| `trigger_winter_attraction` | `attraction`: `train`, `gift`, `villagers`, `yeti` or `fireworks`; optional `grand: true` for the larger fireworks show, and `variant` 0–4 for a specific firework style. Standard show: 15 seconds. Grand: 15 minutes with a large greeting that flies in and holds. |
 | `clear_winter_events` | Clears temporary effects without changing saved preferences. |
 
 Example settings: `{"christmasLightsPercent":200,"snowPercent":30,"timeOfDay":"21:30","moon":"dark","houseLightsPercent":0}`. House lighting changes use independently delayed short fades, taking about four seconds across the village, rather than switching every window simultaneously. Turning off house lighting removes window illumination, window pools and their lake reflections while preserving festive lights and outdoor lanterns. A dark moon retains a dim disk; `off` removes it. Unlit modes suppress its ice highlights. Preferences survive restarts and are reflected in the TV controls; connected MCP-enabled displays normally pick up changes within about a second.

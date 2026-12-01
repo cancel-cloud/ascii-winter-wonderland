@@ -3,25 +3,43 @@
 <main><canvas id="world" tabindex="-1" role="img" aria-label="Animated ASCII winter landscape. Press OK or Select on your remote for settings."></canvas></main>
 <button id="settings-launcher" aria-label="Open settings">[ settings ]</button>
 <dialog id="settings" aria-labelledby="settings-title"><form method="dialog">
-<header><h1 id="settings-title">A little winter</h1><button class="close" aria-label="Close settings" data-remote>&times;</button></header>
-<div class="setting scenery"><label for="scene">Scenery</label><select id="scene" data-remote><option value="alpine">Alpine valley</option><option value="christmas">Christmas village</option><option value="overlook">4 · Mountain overlook</option></select></div>
+<header><div><small class="eyebrow">YOUR WINTER WONDERLAND</small><h1 id="settings-title">Make yourself at home</h1></div><button class="close" aria-label="Close settings" data-remote>&times;</button></header>
+<div class="settings-columns"><section class="settings-group"><h2>Atmosphere</h2><div class="setting scenery"><label for="scene">Scenery</label><select id="scene" data-remote><option value="alpine">Alpine valley</option><option value="christmas">Christmas village</option><option value="overlook">4 · Mountain overlook</option></select></div>
 <div class="setting slider"><div><label for="snow">Snowfall</label><output id="snow-value" for="snow"></output></div><input id="snow" type="range" min="0" max="200" step="5" data-remote></div>
 <div class="setting slider"><div><label for="brightness">Brightness</label><output id="brightness-value" for="brightness"></output></div><input id="brightness" type="range" min="15" max="120" step="5" data-remote></div>
 <div class="setting slider"><div><label for="christmasLights">Christmas lights</label><output id="christmasLights-value" for="christmasLights"></output></div><input id="christmasLights" type="range" min="0" max="200" step="5" data-remote></div>
 <div class="setting slider"><div><label for="motion">Animation</label><output id="motion-value" for="motion"></output></div><input id="motion" type="range" min="0" max="100" step="5" data-remote></div>
 <div class="setting"><label for="clock">Time of day</label><select id="clock" data-remote><option value="local">Follow local time</option><option value="0">Midnight</option><option value="6.5">Sunrise</option><option value="12">Daylight</option><option value="17">Sunset</option><option value="18.5">Blue hour</option></select></div>
-<details id="event-controls" hidden><summary data-remote>Just for fun · local controls</summary>
+</section><section class="settings-group"><h2>Life in the valley</h2><div class="setting slider"><div><label for="skaterCount">Skaters per visit</label><output id="skaterCount-value"></output></div><input id="skaterCount" type="range" min="1" max="25" step="1" data-remote></div><p class="section-note">Saved for this installation. Use Ice skaters below to start a visit with this many people.</p><p class="section-note">Automatic visits follow this installation’s clock. Saved in the Docker data volume.</p>
+<label class="toggle"><input id="trainEnabled" type="checkbox" data-remote>Alpine night train</label>
+<div class="setting"><label for="trainMinutes">Train every</label><select id="trainMinutes" data-remote><option value="1">1 minute</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></div>
+<label class="toggle"><input id="villagersEnabled" type="checkbox" data-remote>Villagers building snowmen</label>
+<div class="setting"><label for="villagersMinutes">Builders every</label><select id="villagersMinutes" data-remote><option value="1">1 minute</option><option value="8">8 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></div>
+<p id="snowman-duration" class="section-note" aria-live="polite"></p>
+<label class="toggle"><input id="yetiEnabled" type="checkbox" data-remote>Rare Yeti sightings</label>
+<div class="setting"><label for="yetiMinutes">Yeti every</label><select id="yetiMinutes" data-remote><option value="5">5 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option><option value="120">2 hours</option></select></div>
+<label class="toggle"><input id="giftsEnabled" type="checkbox" data-remote>Santa delivers sparkling gifts</label>
+<label class="toggle"><input id="fireworksEnabled" type="checkbox" data-remote>Midnight celebrations</label>
+<p class="section-note">A short show each midnight while a display is open. New Year brings a grand show and a greeting until 00:30. Gifts stay for 15 minutes after landing.</p>
+<div class="setting"><label for="scheduleTimezone">Schedule timezone</label><input id="scheduleTimezone" type="text" spellcheck="false" data-remote></div>
+</section></div><details id="event-controls" open><summary data-remote>Just for fun · play something now</summary>
 <div class="event-buttons">
-<button type="button" data-winter-action="skate" data-remote>Ice skater <kbd>K</kbd></button>
+<button type="button" data-winter-action="skate" data-remote>Ice skaters <kbd>K</kbd></button>
 <button type="button" data-winter-action="santa" data-remote>Santa once <kbd>J</kbd></button>
 <button type="button" data-winter-action="santa2" data-remote>Santa twice <kbd>Shift+J</kbd></button>
+<button type="button" data-winter-action="train" data-remote>Send the Alpine train</button>
+<button type="button" data-winter-action="gift" data-remote>Santa gift delivery</button>
+<button type="button" data-winter-action="villagers" data-remote>Build a snowman</button>
+<button type="button" data-winter-action="yeti" data-remote>Spot a Yeti</button>
+<button type="button" data-winter-action="fireworks" data-remote>Fireworks · 15 seconds</button><button type="button" data-winter-action="grand" data-remote>New Year · 15 minutes</button>
+<button type="button" id="house-toggle" data-winter-action="houses" data-remote>Toggle house lights</button>
 <button type="button" data-winter-action="portrait" data-remote>Flying portrait <kbd>P</kbd></button>
 </div>
-<label for="sky-message">Sky message</label><input id="sky-message" type="text" maxlength="48" value="HAPPY WINTER" data-remote>
+<div class="setting"><label for="firework-variant">Firework style</label><select id="firework-variant" data-remote><option value="">All five styles</option><option value="0">Golden peony</option><option value="1">Falling willow</option><option value="2">Winter chrysanthemum</option><option value="3">Twin rings</option><option value="4">Crackling crown</option></select></div><label for="sky-message">Sky message</label><input id="sky-message" type="text" maxlength="48" value="HAPPY WINTER" data-remote>
 <div class="event-buttons"><button type="button" data-winter-action="banner" data-remote>Fly message <kbd>B</kbd></button><button type="button" data-winter-action="clear" data-remote>Clear effects <kbd>X</kbd></button></div>
 <p id="event-status" role="status" aria-live="polite"></p>
-<small>Shortcuts work with this menu closed. K needs Mountain overlook. M cycles the moon; H toggles house lights.</small>
-<details><summary data-remote>MCP connection</summary><a href="/connect" target="_blank" rel="noopener" data-remote>Connection instructions</a><div id="menu-token"></div></details>
+<small>Shortcuts work with this menu closed. K needs Mountain overlook. M cycles the moon. House lights have a button above.</small>
+<details id="mcp-menu"><summary data-remote>MCP connection</summary><a href="/connect" target="_blank" rel="noopener" data-remote>Connection instructions</a><div id="menu-token"></div></details>
 </details>
 <details id="more"><summary data-remote>More options</summary>
 <div class="setting slider"><div><label for="houseLights">House lights</label><output id="houseLights-value"></output></div><input id="houseLights" type="range" min="0" max="100" step="5" data-remote></div>
