@@ -2,6 +2,11 @@ import './style.css';
 import { normalizeSettings, type Settings } from './settings';
 import { Preferences, localPreferences } from './preferences';
 import { controls } from './controls';
+import { manualControls } from './manual-controls';
+import { HouseLighting } from './house-lights';
+import { drawSleigh } from './sleigh';
+import { WinterEffects } from './events';
+const effects = new WinterEffects();
 
 type Fir = {x:number;y:number;h:number;featured?:boolean};
 type RGB = [number, number, number];
@@ -9,6 +14,7 @@ type Cell = { c: string; color: string };
 type Bulb = { x: number; y: number; c: string; color: string; fixed?: boolean; featured?: boolean };
 type Cabin = { x: number; y: number; w: number; h: number; roof: number; chimney: number; windows: [number, number][]; market?: boolean };
 let settings: Settings = localPreferences();
+const houseLighting = new HouseLighting(settings.houseLights);
 const canvas = document.querySelector<HTMLCanvasElement>('#world')!;
 const ctx = canvas.getContext('2d', { alpha: false })!;
 const base = document.createElement('canvas');
@@ -126,7 +132,7 @@ function cabin(x:number,y:number,w:number,h:number,pitch=.28){
  const winH=Math.max(2,Math.round(h*.35));
  for(const wx of [x+Math.round(w*.18),x+Math.round(w*.68)]){
  for(let yy=y-h+2;yy<y-h+2+winH;yy++){
- text(wx,yy,'[]', '#e5af68'); windows.push([wx,yy],[wx+1,yy]);
+ text(wx,yy,'[]',rgb(pal.shade)); windows.push([wx,yy],[wx+1,yy]);
  }
  }
  text(x+Math.round(w*.44),y-2,'| |',dark); text(x+Math.round(w*.44),y-1,'|.|',dark);
@@ -209,7 +215,7 @@ function paintChristmas(){
  for(let r=0;r<tw+3;r++){
    const half=Math.round(tw*r/(tw+3));for(let dx=-half;dx<=half;dx++)put(tx+dx,ty-th-tw-3+r,dx<0?'/':'\\',rgb(pal.snow));
  }
- text(tx-1,ty-th+3,'[+]', '#d6af77');put(tx,ty-th-tw-5,'+',rgb(pal.snow));
+ text(tx-1,ty-th+3,'[+]',rgb(pal.shade));cabins.at(-1)!.windows.push([tx,ty-th+3]);put(tx,ty-th-tw-5,'+',rgb(pal.snow));
  // The paths wrap around the tree, leaving an open, snowy square.
  for(let y=Math.round(Y(.69));y<rows;y++){
    const t=(y/rows-.69)/.31,x=X(.43-.09*Math.sin(t*2.4));
@@ -327,7 +333,7 @@ function paintOverlook(){
  for(let r=0;r<6;r++){
    const w=Math.round(r*half/6);for(let dx=-w;dx<=w;dx++)put(tx+dx,ty-th-6+r,dx<0?'/':'\\',rgb(pal.snow));
  }
- text(tx-1,ty-th+3,'/\\','#f7cf8d');text(tx-1,ty-th+4,'|+|','#f7cf8d');
+ text(tx-1,ty-th+3,'/\\',rgb(pal.shade));text(tx-1,ty-th+4,'|+|',rgb(pal.shade));cabins.at(-1)!.windows.push([tx,ty-th+3],[tx,ty-th+4]);
  text(tx-1,ty-th-8,'-+-',rgb(pal.snow));put(tx,ty-th-7,'|',rgb(pal.snow));
  decorations.push({x:tx,y:ty-th-8,c:'+',color:'#ffe1a0',fixed:true});
  // Five separate open-front kiosks, with clear paths and no crossing light strings.
@@ -435,7 +441,7 @@ function generate(){
  for(const [color,cells] of groups){bctx.fillStyle=color;for(const [c,x,y] of cells)bctx.fillText(c,x,y);}
  dirty=false;
 }
-function glyph(x:number,y:number,c:string,color:string,alpha=1){ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fillText(c,(x+.5)*cw,(y+.5)*ch);}
+function glyph(x:number,y:number,c:string,color:string,alpha=1,scale=1){const original=ctx.font;if(scale!==1)ctx.font=`bold ${font*scale}px "Courier New",monospace`;ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fillText(c,(x+.5)*cw,(y+.5)*ch);if(scale!==1)ctx.font=original;}
 /** Each cached glow is made solely from individual ASCII characters. */
 function lightStamp(c:string,color:string,gain:number,compact=false,featured=false){
  const level=Math.round(gain*10)/10,key=`${c}:${color}:${level}:${compact}:${featured}`;
@@ -475,9 +481,9 @@ function festiveLight(x:number,y:number,c:string,color:string,t:number,id:number
  ctx.globalAlpha=Math.min(1,strength)*pulse;
  ctx.drawImage(stamp,(x+.5)*cw-stamp.width/2,(y+.5)*ch-stamp.height/2);
 }
-function skyGlyph(x:number,y:number,c:string,color:string,alpha=1){const ix=Math.round(x);if(y<(skyline[ix]??rows)-1)glyph(x,y,c,color,alpha);}
+function skyGlyph(x:number,y:number,c:string,color:string,alpha=1,scale=1){const ix=Math.round(x);if(y<(skyline[ix]??rows)-1)glyph(x,y,c,color,alpha,scale);}
 function overlay(t:number){
- const night=1-pal.day;
+ const night=1-pal.day,lightingAt=performance.now()/1000;
  // Pinpoint stars, several with a tiny ASCII diffraction cross.
  for(let i=0;i<185;i++){
  const x=hash(i,4)*cols,y=hash(i,8)*Y(.56),a=(.35+.5*(.5+.5*Math.sin(t*.4+hash(i,12)*60)))*night;
@@ -485,10 +491,11 @@ function overlay(t:number){
  }
  // The full moon reflects sunlight over its entire visible face, with a warm limb and craters.
  const mx=X(.802),my=Y(.14),rad=Y(.047),rx=rad*ch/cw;
- if(night>.04){
+ if(night>.04&&settings.moon!=='off'){
    const craters=[[-.32,.18,.25],[.34,-.23,.18],[.12,.48,.16],[-.16,-.42,.12]];
    for(let yy=-Math.ceil(rad*1.5);yy<=Math.ceil(rad*1.5);yy++)for(let xx=-Math.ceil(rx*1.5);xx<=Math.ceil(rx*1.5);xx++){
      const nx=xx/rx,ny=yy/rad,d=nx*nx+ny*ny;
+     if(settings.moon==='dark'){if(d<=1)skyGlyph(mx+xx,my+yy,d>.88?'.':':',blend(pal.sky,pal.far,d>.88?.40:.12),night);continue;}
      if(d>1){if(d<2.15&&hash(xx,yy)>.58)skyGlyph(mx+xx,my+yy,'.','#c9d7e4',night*(1-d/2.15)*.22);continue;}
      const z=Math.sqrt(1-d),sunlight=Math.max(.25,z*.84-nx*.18-ny*.22);
      let crater=0;for(const [cx,cy,r]of craters){const distance=Math.hypot(nx-cx,ny-cy)/r;if(distance<1)crater=Math.max(crater,(1-distance)*.30);}
@@ -509,7 +516,7 @@ function overlay(t:number){
  }
  // Amber windows breathe independently; small light pools are also type.
  for(const [i,c] of cabins.entries()){
- const warm=1-pal.day*.72; const f=.82+.10*Math.sin(t*1.2+i*7)+.04*Math.sin(t*3.1+i);
+ const warm=(1-pal.day*.72)*houseLighting.level(i,lightingAt); const f=.82+.10*Math.sin(t*1.2+i*7)+.04*Math.sin(t*3.1+i);
  for(const [x,y] of c.windows)glyph(x,y,c.market?'*':'#',blend([183,131,74],[255,228,171],f),warm);
  const amount=settings.christmasLights;
  if(amount>0){for(let k=2;k<c.w;k+=(settings.scene==='overlook'||c.market?5:3)){if(hash(k,i+91)>amount)continue;const tone=hash(k,i+81),color=tone>.86?'#75c9ff':tone>.68?'#ff5478':tone>.50?'#54e2a0':'#ffc34a';festiveLight(c.x+k,c.y-c.h+.5,'o',color,t,1000+i*97+k,(.6+.4*amount)*(1-pal.day*.48),true,settings.scene==='overlook'||!!c.market);}}
@@ -525,9 +532,9 @@ function overlay(t:number){
    // Broken amber reflections beneath shoreline windows and moonlight across dark ice.
    for(const [i,c]of cabins.entries())for(let k=0;k<12;k++){
      const x=c.x+c.w*.5+Math.sin(k*.8+i)*1.5,y=c.y+2+k*1.45;
-     if(lakeMetric(x/cols,y/rows)<.96)glyph(x,y,k%3?'_':':','#e7bd81',(1-k/12)*.32*(1-pal.day*.8));
+     if(lakeMetric(x/cols,y/rows)<.96)glyph(x,y,k%3?'_':':','#e7bd81',(1-k/12)*.32*(1-pal.day*.8)*houseLighting.level(i,lightingAt));
    }
-   for(let k=0;k<75;k++){
+   for(let k=0;k<75&&settings.moon==='lit';k++){
      const x=X(.79)+(hash(k,311)-.5)*X(.06),y=Y(.70)+hash(k,312)*Y(.17);
      if(lakeMetric(x/cols,y/rows)<.96)glyph(x,y,k%4?'_':'-','#d6e2e9',night*(.10+hash(k,313)*.20));
    }
@@ -554,7 +561,8 @@ function overlay(t:number){
  // A small deer ventures out beside the path, then disappears into the firs.
  const deer=t%310;if(deer>95&&deer<136){const p=(deer-95)/41,x=X(settings.scene==='overlook'?.12+p*.08:.24+p*.13),y=Y(settings.scene==='overlook'?.94:.794);glyph(x,y-1,'Y',rgb(pal.shade),.85);for(const [j,s] of [' /) ', '(oo)', Math.floor(t*2)%2?' /\\ ':' || '].entries())for(let k=0;k<s.length;k++)if(s[k]!==' ')glyph(x+k,y+j,s[k],blend(pal.rock,pal.snow,.3));}
  // A very occasional, quiet seasonal silhouette.
- const sleigh=t%1800;if(settings.seasonal&&sleigh>950&&sleigh<985&&night>.5){const x=X(-.15+(sleigh-950)/35*1.35),y=Y(.085)+Math.sin(t*.12);const art=['  \\o/       \\o/        _','  (>)---.---(>)--------[__]','  / \\       / \\        \\___'];art.forEach((s,j)=>{for(let k=0;k<s.length;k++)if(s[k]!==' ')skyGlyph(x+k,y+j,s[k],blend(pal.snow,pal.far,.2),.75);});}
+ const sleigh=t%1800;if(settings.seasonal&&sleigh>950&&sleigh<985&&night>.5)drawSleigh(cols,rows,(sleigh-950)/35,t,skyGlyph,.85);
+ effects.draw(cols,rows,settings.scene,glyph,skyGlyph,(x,y)=>lakeMetric(x,y)<.90);
  ctx.globalAlpha=1;
 }
 function pickMoon(x:number,y:number){return ['@','O','o',':'][Math.floor(hash(x,y)*4)];}
@@ -568,9 +576,9 @@ function resize(){
  lightAtlas.clear();canvas.style.width=`${cssW}px`;canvas.style.height=`${cssH}px`;cols=settings.density;rows=Math.round(cols*9/16*.60);cw=width/cols;ch=height/rows;font=cw/0.60;
  ctx.font=`bold ${font}px "Courier New",monospace`;ctx.textBaseline='middle';ctx.textAlign='center';dirty=true;
 }
-function tick(now:number){requestAnimationFrame(tick);if(document.hidden){last=now;return;}const dt=Math.min(.1,(now-(last||now))/1000);last=now;if(!paused)sim+=dt*settings.motion;
+function tick(now:number){requestAnimationFrame(tick);if(document.hidden){last=now;return;}const dt=Math.min(.1,(now-(last||now))/1000);last=now;if(!paused)sim+=dt*settings.motion;if(effects.advance(paused?0:dt*settings.motion))forceDraw=true;
  const minute=settings.clock==='local'?String(Math.floor(Date.now()/60000)):settings.clock;if(minute!==paletteMinute){paletteMinute=minute;dirty=true;}
- if((paused||settings.motion===0)&&!dirty&&!forceDraw)return;
+ if((paused||settings.motion===0)&&!dirty&&!forceDraw&&!houseLighting.animating(now/1000))return;
  if(now-lastDraw<1000/30&&!dirty&&!forceDraw)return;lastDraw=now-(now-lastDraw)%(1000/30);
  if(dirty)generate();
  ctx.globalAlpha=1;ctx.fillStyle=rgb(pal.sky);ctx.fillRect(0,0,width,height);
@@ -580,6 +588,7 @@ function tick(now:number){requestAnimationFrame(tick);if(document.hidden){last=n
 }
 function applySettings(next: Settings) {
  const old = settings; settings = normalizeSettings(next); forceDraw = true;
+ if(old.houseLights!==settings.houseLights)houseLighting.setTarget(settings.houseLights,performance.now()/1000,cabins.length);
  if(old.motion!==settings.motion&&settings.motion>0)paused=false;
  if(old.density !== settings.density) resize();
  if(old.scene !== settings.scene || old.clock !== settings.clock || old.seed !== settings.seed) dirty = true;
@@ -589,6 +598,6 @@ const preferences = new Preferences(settings, applySettings, state => panel.stat
 const panel = controls(() => paused?{...settings,motion:0}:settings, patch => { if('motion' in patch){paused=false;forceDraw=true;}preferences.set(patch); }, () => { paused = !paused; forceDraw = true; panel.sync(); }, () => paused);
 addEventListener('resize',resize);
 resize();requestAnimationFrame(tick);
-void preferences.start().then(() => { if(location.pathname === '/settings' || new URLSearchParams(location.search).has('settings')) panel.open(); });
+void preferences.start().then(() => { void effects.start(()=>{forceDraw=true;},()=>{void preferences.refresh();});void manualControls(()=>settings);if(location.pathname === '/settings' || new URLSearchParams(location.search).has('settings')) panel.open(); });
 // Explicit deterministic preview controls for visual QA; never visible in normal operation.
-if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{waterAt:(x:number,y:number)=>settings.scene==='overlook'&&lakeMetric(x,y)<1,setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,lightCache:lightAtlas.size,decorations:decorations.length,featuredLights:decorations.filter(b=>b.featured).length,paused,buildings:cabins.map(({x,y,w,h,roof,market})=>({x,y,w,h,roof,market:!!market})),trees:firs.map(f=>({...f})),settings:{...settings}})}});
+if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{waterAt:(x:number,y:number)=>settings.scene==='overlook'&&lakeMetric(x,y)<1,setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,lightCache:lightAtlas.size,decorations:decorations.length,events:effects.stats(),houseLighting:houseLighting.snapshot(cabins.length,performance.now()/1000),featuredLights:decorations.filter(b=>b.featured).length,paused,buildings:cabins.map(({x,y,w,h,roof,market})=>({x,y,w,h,roof,market:!!market})),trees:firs.map(f=>({...f})),settings:{...settings}})}});

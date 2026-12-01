@@ -4,14 +4,14 @@ export function controls(get: () => Settings, update: (patch: Partial<Settings>)
   const dialog = document.querySelector<HTMLDialogElement>('#settings')!;
   const canvas = document.querySelector<HTMLCanvasElement>('#world')!;
   const launcher = document.querySelector<HTMLButtonElement>('#settings-launcher')!;
-  const percent = ['snow', 'motion', 'christmasLights'];
-  const fields = ['scene', 'density', 'brightness', 'motion', 'snow', 'christmasLights', 'clock', 'seed', 'seasonal', 'shift'] as const;
+  const percent = ['snow', 'motion', 'christmasLights', 'houseLights'];
+  const fields = ['moon', 'houseLights', 'scene', 'density', 'brightness', 'motion', 'snow', 'christmasLights', 'clock', 'seed', 'seasonal', 'shift'] as const;
   function sync() {
     for (const key of fields) {
       const el = document.getElementById(key) as Element;
       const value = get()[key];
       if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = value as boolean;
-      else el.value = String(percent.includes(key) ? Math.round((value as number) * 100) : value);
+      else { if(key==='clock' && el instanceof HTMLSelectElement && ![...el.options].some(o=>o.value===String(value))) { const option=new Option(`${String(value)} h (MCP)`,String(value));el.add(option); } el.value = String(percent.includes(key) ? Math.round((value as number) * 100) : value); }
       const output = document.getElementById(key + '-value');
       if (output) output.textContent = key === 'motion' && isPaused() ? 'Paused' : `${percent.includes(key) ? Math.round((value as number) * 100) : value}%`;
     }
