@@ -5,6 +5,11 @@ services:
     build: .
     pull_policy: build
     container_name: winter-wonderland
+    environment:
+      WINTER_MCP_ENABLED: "${WINTER_MCP_ENABLED:-false}"
+      WINTER_MCP_HOSTS: "${WINTER_MCP_HOSTS:-localhost,127.0.0.1,[::1]}"
+      WINTER_MCP_TOKEN_FILE: "${WINTER_MCP_TOKEN_FILE:-}"
+      WINTER_PORTRAIT_FILE: "${WINTER_PORTRAIT_FILE:-}"
     labels:
       io.winter-wonderland.deployment: gitops
       org.opencontainers.image.source: https://github.com/cancel-cloud/ascii-winter-wonderland

@@ -112,6 +112,12 @@ The MCP server lives inside the same container at `/mcp`. It uses bearer authent
 
 This is an **HTTP MCP server only**. It does not install or persist a Codex connection. Connect your chosen HTTP MCP client explicitly to `http://127.0.0.1:4180/mcp` with `Authorization: Bearer <your token>` when wanted. The token can be revealed/copied on `/connect`. No persistent Codex registration or stdio adapter is created.
 
+### Enable MCP on a private GitOps/Portainer installation
+
+The GitOps Compose file accepts installation-specific stack variables. Keep them unset for the standard MCP-disabled deployment. To opt in on your private server, set `WINTER_MCP_ENABLED=true`, `WINTER_MCP_HOSTS` to a comma-separated list containing the hostname/IP used by your browsers and agent (plus localhost for health checks), and `WINTER_MCP_TOKEN_FILE` to a private token file readable by the container's `node` user. A token must contain at least 32 characters. Optionally set `WINTER_PORTRAIT_FILE` to a private ASCII portrait JSON file.
+
+For example, files at `/data/mcp-token` and `/data/ascii-portrait.json` live in the existing named settings volume and survive image/stack upgrades. Provision them privately with owner UID/GID 1000 and mode 0600; do not commit them or paste the token into Compose. Portainer stack variables persist independently of Git updates. Keep the existing `WINTER_BIND` port mapping and settings volume when redeploying. This opt-in configuration does not create any coding-agent registration.
+
 ### Use it with a local coding agent
 
 Start the Docker preview with the commands above. Give your coding agent this repository and ask it to use the one-shot HTTP client below. It runs on your computer, reads the token from `.local/mcp/token` in memory and calls the container’s `/mcp` endpoint. It uses Node’s standard library, performs MCP initialization and leaves your agent configuration unchanged.
