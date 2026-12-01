@@ -10,6 +10,19 @@
 <div class="setting slider"><div><label for="christmasLights">Christmas lights</label><output id="christmasLights-value" for="christmasLights"></output></div><input id="christmasLights" type="range" min="0" max="200" step="5" data-remote></div>
 <div class="setting slider"><div><label for="motion">Animation</label><output id="motion-value" for="motion"></output></div><input id="motion" type="range" min="0" max="100" step="5" data-remote></div>
 <div class="setting"><label for="clock">Time of day</label><select id="clock" data-remote><option value="local">Follow local time</option><option value="0">Midnight</option><option value="6.5">Sunrise</option><option value="12">Daylight</option><option value="17">Sunset</option><option value="18.5">Blue hour</option></select></div>
+<details id="event-controls" hidden><summary data-remote>Just for fun · local controls</summary>
+<div class="event-buttons">
+<button type="button" data-winter-action="skate" data-remote>Ice skater <kbd>K</kbd></button>
+<button type="button" data-winter-action="santa" data-remote>Santa once <kbd>J</kbd></button>
+<button type="button" data-winter-action="santa2" data-remote>Santa twice <kbd>Shift+J</kbd></button>
+<button type="button" data-winter-action="portrait" data-remote>Flying portrait <kbd>P</kbd></button>
+</div>
+<label for="sky-message">Sky message</label><input id="sky-message" type="text" maxlength="48" value="HAPPY WINTER" data-remote>
+<div class="event-buttons"><button type="button" data-winter-action="banner" data-remote>Fly message <kbd>B</kbd></button><button type="button" data-winter-action="clear" data-remote>Clear effects <kbd>X</kbd></button></div>
+<p id="event-status" role="status" aria-live="polite"></p>
+<small>Shortcuts work with this menu closed. K needs Mountain overlook. M cycles the moon; H toggles house lights.</small>
+<details><summary data-remote>MCP connection</summary><a href="/connect" target="_blank" rel="noopener" data-remote>Connection instructions</a><div id="menu-token"></div></details>
+</details>
 <details id="more"><summary data-remote>More options</summary>
 <div class="setting slider"><div><label for="houseLights">House lights</label><output id="houseLights-value"></output></div><input id="houseLights" type="range" min="0" max="100" step="5" data-remote></div>
 <div class="setting"><label for="moon">Moon</label><select id="moon" data-remote><option value="lit">Sunlit</option><option value="dark">Dark disk</option><option value="off">Hidden</option></select></div>

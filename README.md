@@ -118,6 +118,14 @@ codex mcp add winter-wonderland-local -- node /ABSOLUTE/PATH/TO/ascii-winter-won
 
 Reload/restart the MCP connection in Codex after registration if the current session does not discover it immediately. This registration is local to your Codex configuration. For direct HTTP clients, use `Authorization: Bearer <local token>` from `.local/mcp/token`; Codex also supports `--url http://127.0.0.1:4180/mcp --bearer-token-env-var WINTER_MCP_TOKEN` when that variable is available to the process launching it.
 
+### Buttons, keyboard and token
+
+On an MCP-enabled installation, press **S** or **Enter** to open settings, then expand **Just for fun · local controls**. Buttons trigger an ice skater, Santa once/twice, the local portrait, your sky message, or clearing all temporary effects. Skating requires Mountain overlook; an unavailable action reports its reason. The buttons use the same validated MCP tools as Codex.
+
+With the menu closed: **K** skates, **J** calls Santa once, **Shift+J** calls Santa twice, **P** flies the portrait, **B** flies the message currently entered in the menu (default HAPPY WINTER), **X** clears effects, **M** cycles moon modes and **H** toggles house lights. Shortcuts ignore text fields, modifier combinations and held-key repeats. Existing **S**, **F** and **Space** controls remain unchanged.
+
+For this single-person local installation, **MCP connection → Show MCP token** in the menu and **Show MCP token** on `/connect` reveal the token on demand, with a copy button. Closing the settings dialog hides and clears the displayed value. The token is not put into URLs, QR codes, browser storage, source or logs. `/api/control-token` is available only when MCP is enabled, uses no-store responses and the existing Host/Origin checks. This intentionally allows the trusted local display to reveal its own token; the normal MCP endpoint still requires bearer authentication. MCP-disabled installations expose neither these event controls nor the token endpoint.
+
 | Tool | Arguments / behavior |
 | --- | --- |
 | `get_winter_state` | Current preferences in percentages, active events and portrait availability. |

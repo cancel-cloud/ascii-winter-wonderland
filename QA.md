@@ -2,13 +2,21 @@
 
 Local checks on 30 November 2026 used automated headed Chrome. Browser key events approximate a TV remote; physical remote behavior and a physical-TV endurance run remain unverified.
 
+## Manual local controls and token display (1 December 2026)
+
+Added the MCP-enabled settings section Just for fun with event buttons and keyboard shortcuts K/J/Shift+J/P/B/X/M/H. Headed Chrome confirmed the buttons schedule a skater, two Santa crossings, portrait and custom banner; keyboard controls schedule all five variants, clear effects, cycle the moon twice in quick succession and toggle house lights. Typing in the sky-message field did not trigger a portrait. The same validated MCP tools back both interfaces.
+
+Token display is now an intentional single-person local feature, authorized by Lukas. The local MCP token can be revealed/copied from the menu or connection page; it remains absent from Git, URLs, QR codes and browser storage. A ninth integration test checks the enabled-only no-store token endpoint, rejected cross-origin access and retained bearer protection on MCP. All nine tests pass.
+
+Browser checks verified reveal values against the server without logging them, hide/clear on dialog close, and prevention of a delayed token response re-revealing after close. Copy-handler verification used a browser clipboard stub, avoiding changes to the host clipboard. Inspected the menu at 720p. Docker was rebuilt locally; production was not contacted or deployed.
+
 ## Local MCP prototype (1.3, 1 December 2026)
 
 Implemented and tested on the Mac's OrbStack Docker context, using a loopback-only preview and the separate `winter-wonderland-mcp-local-settings` volume. No homelab request or deployment was used for this prototype. The work remains on a local feature branch.
 
 All eight integration tests pass: four existing persistence/migration tests plus four MCP tests covering opt-in behavior, bearer authentication, Host/Origin checks, initialization/discovery/notifications, percentage conversion, invalid-input atomicity, concurrent updates, settings restart persistence, scene-aware skating, bounded event queues, clearing and restart removal. Array-valued enums and invalid time strings are rejected.
 
-The official MCP SDK client successfully initialized/discovered all seven tools and called the HTTP endpoint. The same client also verified the stdio-to-HTTP adapter registered for local Codex. The local adapter keeps the private token out of command arguments and browser content. A live Docker container replacement retained the complete MCP settings document, including revision 5, custom time, light settings and moon mode. The MCP-disabled container returned `enabled: false`, showed no connection hint and retained the normal hidden UI.
+The official MCP SDK client successfully initialized/discovered all seven tools and called the HTTP endpoint. The same client also verified the stdio-to-HTTP adapter registered for local Codex. The local adapter keeps the private token out of command arguments. The subsequent manual-controls revision adds an explicit user-authorized reveal action in the browser. A live Docker container replacement retained the complete MCP settings document, including revision 5, custom time, light settings and moon mode. The MCP-disabled container returned `enabled: false`, showed no connection hint and retained the normal hidden UI.
 
 Inspected 720p, 1080p and 4K screenshots containing lake skaters, Santa and the local colored ASCII portrait. The supplied photo and generated character/color asset are excluded from Git and build context; the asset is a read-only mount. No raster portrait is rendered by the browser. The QR encoder is bundled; its QR contains only the local instruction-page URL, not a credential. Checked the first-visit hint, hidden connection page and custom time in settings. The connection-page favicon 404 found during inspection was fixed.
 

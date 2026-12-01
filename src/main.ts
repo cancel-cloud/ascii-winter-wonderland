@@ -2,6 +2,7 @@ import './style.css';
 import { normalizeSettings, type Settings } from './settings';
 import { Preferences, localPreferences } from './preferences';
 import { controls } from './controls';
+import { manualControls } from './manual-controls';
 import { WinterEffects } from './events';
 const effects = new WinterEffects();
 
@@ -594,6 +595,7 @@ const panel = controls(() => paused?{...settings,motion:0}:settings, patch => { 
 addEventListener('resize',resize);
 resize();requestAnimationFrame(tick);
 void effects.start(()=>{forceDraw=true;},()=>{void preferences.refresh();});
+void manualControls(()=>settings);
 void preferences.start().then(() => { if(location.pathname === '/settings' || new URLSearchParams(location.search).has('settings')) panel.open(); });
 // Explicit deterministic preview controls for visual QA; never visible in normal operation.
 if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{waterAt:(x:number,y:number)=>settings.scene==='overlook'&&lakeMetric(x,y)<1,setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,lightCache:lightAtlas.size,decorations:decorations.length,events:effects.stats(),featuredLights:decorations.filter(b=>b.featured).length,paused,buildings:cabins.map(({x,y,w,h,roof,market})=>({x,y,w,h,roof,market:!!market})),trees:firs.map(f=>({...f})),settings:{...settings}})}});

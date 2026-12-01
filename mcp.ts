@@ -59,7 +59,7 @@ export async function createWinterMcp(host:Host){
  }
  function respond(res:ServerResponse,status:number,value?:unknown){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(value===undefined?undefined:JSON.stringify(value));}
  const allowBrowserRequest=(req:IncomingMessage)=>{try{return hosts.has(new URL(`http://${req.headers.host}`).hostname.toLowerCase())&&(!req.headers.origin||req.headers.origin===`http://${req.headers.host}`||req.headers.origin===`https://${req.headers.host}`);}catch{return false;}};
- return {enabled, allowBrowserRequest, info:()=>({enabled,endpoint:enabled?'/mcp':undefined,portraitAvailable:!!portrait}),events:()=>({serverNow:Date.now(),settingsRevision:host.read().revision,events:active()}),
+ return {enabled, connectionToken:()=>token, allowBrowserRequest, info:()=>({enabled,endpoint:enabled?'/mcp':undefined,portraitAvailable:!!portrait}),events:()=>({serverNow:Date.now(),settingsRevision:host.read().revision,events:active()}),
  async handle(req:IncomingMessage,res:ServerResponse){
   if(!enabled){respond(res,404,{error:'MCP is not enabled.'});return;}
   let requestHost:URL;try{requestHost=new URL(`http://${req.headers.host}`);}catch{respond(res,403,{error:'Invalid host.'});return;}

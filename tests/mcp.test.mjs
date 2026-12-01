@@ -20,7 +20,7 @@ async function rpc(s,method,params={},headers={}) {
 const call=(s,name,args={})=>rpc(s,'tools/call',{name,arguments:args});
 test('MCP is opt-in; disabled endpoint and event transport are unavailable',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'winter-mcp-off-'));let s;
- try{s=await start(dir,false);assert.equal((await rpc(s,'tools/list')).status,404);assert.equal((await fetch(s.url+'/api/events')).status,404);assert.equal((await fetch(s.url+'/api/control-info')).status,200);assert.equal((await (await fetch(s.url+'/api/control-info')).json()).enabled,false)}finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+ try{s=await start(dir,false);assert.equal((await rpc(s,'tools/list')).status,404);assert.equal((await fetch(s.url+'/api/events')).status,404);assert.equal((await fetch(s.url+'/api/control-token')).status,404);assert.equal((await fetch(s.url+'/api/control-info')).status,200);assert.equal((await (await fetch(s.url+'/api/control-info')).json()).enabled,false)}finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
 });
 test('MCP authenticates, validates origins/hosts, initializes and discovers tools without disclosing token',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'winter-mcp-auth-'));let s;
@@ -46,5 +46,14 @@ test('events are bounded, scene-aware, cancellable, temporary and independent fr
  await call(s,'santa_flyby',{passes:2});await call(s,'sky_banner',{text:'WINTER 2026/27'});const events=await (await fetch(s.url+'/api/events')).json();assert.equal(events.events.length,3);assert(events.events.every(e=>e.expiresAt>e.startsAt));assert.deepEqual(await (await fetch(s.url+'/api/settings')).json(),doc);
  for(let i=0;i<30;i++)await call(s,'sky_banner',{text:'bounded'});assert((await (await fetch(s.url+'/api/events')).json()).events.length<=8);
  await call(s,'clear_winter_events');assert.equal((await (await fetch(s.url+'/api/events')).json()).events.length,0);await call(s,'santa_flyby');await s.stop();s=await start(dir);assert.equal((await (await fetch(s.url+'/api/events')).json()).events.length,0);
+ }finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+});
+
+test('single-user token display is opt-in with MCP, uncached and origin restricted',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'winter-mcp-display-token-'));let s;
+ try{s=await start(dir);const response=await fetch(s.url+'/api/control-token');assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');assert.equal(response.headers.get('access-control-allow-origin'),null);assert.equal((await response.json()).token,token);
+ assert.equal((await fetch(s.url+'/api/control-token',{headers:{Origin:'https://evil.example'}})).status,403);
+ assert.equal((await fetch(s.url+'/api/control-token',{method:'POST'})).status,405);
+ assert.equal((await rpc(s,'tools/list',{}, {Authorization:'Bearer wrong'})).status,401);
  }finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
 });

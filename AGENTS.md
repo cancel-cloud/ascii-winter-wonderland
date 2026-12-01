@@ -19,3 +19,9 @@
 
 - ASCII Winter Wonderland was built and completed on 30 November 2026 for winter 2026/2027.
 - Keep code, tests, technical documentation and QA artifacts in this repository. Personal OS holds the project overview and enabled repository bridge.
+
+## Local MCP prototype
+
+- This optional feature is being tested on `feature/local-mcp-controls`, using local Docker only. Do not push or deploy it to the homelab as a test.
+- Lukas explicitly permits revealing/copying the local MCP token in the single-user settings and connection page. Keep it out of Git, logs, URLs, QR codes and browser storage. This permission does not apply to the separate Portainer API credential.
+- Manual event buttons and PC shortcuts are documented in README.md; they use the same validated MCP tools as Codex.
