@@ -2,6 +2,12 @@
 
 Local checks on 30 November 2026 used automated headed Chrome. Browser key events approximate a TV remote; physical remote behavior and a physical-TV endurance run remain unverified.
 
+## Local coding-agent HTTP client
+
+Added `scripts/call-local-mcp.mjs` as an explicit one-shot HTTP client, using only Node's standard library. The client negotiates the MCP protocol, discovers tool schemas, reads its token from a local file, reports tool errors with a nonzero exit status and installs no persistent agent configuration. The README documents complete local setup, command examples, percentage units, PC/TV controls and private-network access requirements.
+
+All twelve tests pass, including the new client integration test against a separate temporary server. It verifies tool discovery, a 30% light-setting update, readback and rejection of an invalid snowfall value without changing the saved setting. Existing local Docker/browser verification above covers the application image and animations.
+
 ## HTTP-only MCP and animation refinements (1 December 2026)
 
 Removed the persistent `winter-wonderland-local` Codex registration, its stdio adapter and launch script at Lukas's request. The connection UI and README now describe an HTTP MCP endpoint only. Registration absence was checked with the Codex CLI; no homelab changes were made.

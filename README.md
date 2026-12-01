@@ -95,9 +95,9 @@ To migrate an existing web-editor stack, retain its named settings volume and po
 
 The container runs as the unprivileged `node` user with a read-only root filesystem, dropped Linux capabilities, bounded logs, a health check and a writable data volume. No cloud services are required.
 
-## Optional local MCP prototype
+## Optional private HTTP MCP controls
 
-This feature is opt-in. The regular Compose/Portainer configuration does **not** enable MCP. The prototype was tested on a local Docker host, not on the homelab. Do not push this feature branch to `main` as a way to test: that branch can automatically deploy production.
+This feature is opt-in. The regular Compose/Portainer configuration does **not** enable MCP. Test changes in local Docker before publishing: pushing to `main` can automatically deploy production. The MCP preview uses a separate container and settings volume.
 
 Prepare private local files, then start the isolated preview:
 
@@ -110,13 +110,57 @@ Open `http://127.0.0.1:4180/`; connection instructions are at `/connect`. The pr
 
 The MCP server lives inside the same container at `/mcp`. It uses bearer authentication and the JSON-response form of Streamable HTTP, negotiating MCP versions through `2025-11-25`. It supports initialization, ping, tool discovery and calls; it does not offer a long-lived SSE stream. Host and Origin checks apply when enabled. The Node runtime still uses only the standard library; the QR encoder is bundled at build time and requires no external service.
 
-This is an **HTTP MCP server only**. It does not install or persist a Codex connection. Connect your chosen HTTP MCP client explicitly to `http://127.0.0.1:4180/mcp` with `Authorization: Bearer <your token>` when wanted. The token can be revealed/copied on `/connect`. The previously added Codex registration and stdio adapter have been removed at Lukas’s request.
+This is an **HTTP MCP server only**. It does not install or persist a Codex connection. Connect your chosen HTTP MCP client explicitly to `http://127.0.0.1:4180/mcp` with `Authorization: Bearer <your token>` when wanted. The token can be revealed/copied on `/connect`. No persistent Codex registration or stdio adapter is created.
+
+### Use it with a local coding agent
+
+Start the Docker preview with the commands above. Give your coding agent this repository and ask it to use the one-shot HTTP client below. It runs on your computer, reads the token from `.local/mcp/token` in memory and calls the container’s `/mcp` endpoint. It uses Node’s standard library, performs MCP initialization and leaves your agent configuration unchanged.
+
+```sh
+# Discover available tools and their argument schemas.
+node scripts/call-local-mcp.mjs list
+
+# Read the current display settings and active events.
+node scripts/call-local-mcp.mjs get_winter_state
+
+# Apply percentages and choose a scene/time.
+node scripts/call-local-mcp.mjs set_winter_settings '{"scene":"overlook","christmasLightsPercent":200,"snowPercent":30,"timeOfDay":"21:30"}'
+
+# Add two skaters for a minute, then request two Santa crossings.
+node scripts/call-local-mcp.mjs skate_on_lake '{"count":2,"durationSeconds":60}'
+node scripts/call-local-mcp.mjs santa_flyby '{"passes":2}'
+
+# Fly a message or the locally mounted portrait, then clear temporary events.
+node scripts/call-local-mcp.mjs sky_banner '{"text":"HAPPY WINTER","durationSeconds":25}'
+node scripts/call-local-mcp.mjs fly_ascii_portrait '{"durationSeconds":25}'
+node scripts/call-local-mcp.mjs clear_winter_events
+```
+
+For example, tell the agent: “Use this project’s HTTP MCP client to select Mountain overlook, set Christmas lights to 200%, and send two skaters onto the lake.” The agent should discover the tool schemas first, make only the requested calls and report tool errors rather than silently switching scenery or changing other settings. Arguments use **30, 100, 200** for percentages, not 0.3, 1, 2.
+
+If the display is on a different reachable machine, set `WINTER_MCP_URL` to its `/mcp` address and `WINTER_MCP_TOKEN_FILE` to a local file containing that installation’s token. For a LAN deployment, deliberately configure the container binding and `WINTER_MCP_HOSTS` to include the hostname or IP used by the client. The loopback-only preview cannot be reached from your TV or phone. The requests originate from the agent’s computer; a cloud-hosted agent does not acquire access to your private network through the QR code.
+
+An agent with native HTTP MCP support can instead connect explicitly to the same endpoint with a bearer header. The helper is an ordinary one-shot HTTP client, not a server, stdio transport adapter, or Codex installer. Neither method changes `~/.codex/config.toml`.
 
 ### Buttons, keyboard and token
 
 On an MCP-enabled installation, press **S** or **Enter** to open settings, then expand **Just for fun · local controls**. Buttons trigger an ice skater, Santa once/twice, the local portrait, your sky message, or clearing all temporary effects. Skating requires Mountain overlook; an unavailable action reports its reason. The buttons use the same validated HTTP MCP tools as other clients.
 
-With the menu closed: **K** skates, **J** calls Santa once, **Shift+J** calls Santa twice, **P** flies the portrait, **B** flies the message currently entered in the menu (default HAPPY WINTER), **X** clears effects, **M** cycles moon modes and **H** toggles house lights. Shortcuts ignore text fields, modifier combinations and held-key repeats. Existing **S**, **F** and **Space** controls remain unchanged.
+| PC key | Action |
+| --- | --- |
+| **S** / **Enter** | Open settings. |
+| **Esc** | Close settings. |
+| **F** | Toggle fullscreen. |
+| **Space** | Pause/resume scene movement. |
+| **K** | One ice skater for 60 seconds; requires Mountain overlook. |
+| **J** / **Shift+J** | Santa crosses once / twice, led by his reindeer. |
+| **P** | Fly the locally mounted ASCII portrait. |
+| **B** | Fly the message entered in settings; default HAPPY WINTER. |
+| **X** | Clear temporary effects without changing preferences. |
+| **M** | Cycle sunlit moon, dark disk and hidden moon. |
+| **H** | Fade house lights off/on independently of Christmas lights. |
+
+Event shortcuts work with the settings menu closed and ignore text fields, Ctrl/Command/Alt combinations and held-key repeats. On a TV remote, use Up/Down to move, Left/Right to adjust, OK to activate and Back to close. House-light and moon settings are also available under **More options**.
 
 For this single-person local installation, **MCP connection → Show MCP token** in the menu and **Show MCP token** on `/connect` reveal the token on demand, with a copy button. Closing the settings dialog hides and clears the displayed value. The token is not put into URLs, QR codes, browser storage, source or logs. `/api/control-token` is available only when MCP is enabled, uses no-store responses and the existing Host/Origin checks. This intentionally allows the trusted local display to reveal its own token; the normal MCP endpoint still requires bearer authentication. MCP-disabled installations expose neither these event controls nor the token endpoint.
 
@@ -134,7 +178,7 @@ Example settings: `{"christmasLightsPercent":200,"snowPercent":30,"timeOfDay":"2
 
 Events are bounded to eight active entries, expire by wall clock, and are not saved. Restarting the container clears them. Motion pause freezes their movement but does not stop expiry. Skaters are restricted to the lake; other scenery simply does not draw them. No tool uploads files, fetches arbitrary URLs, runs commands or accepts arbitrary code.
 
-The supplied personal photo, its converted character/color data, tokens, local MCP client test dependencies and QA screenshots stay under ignored `.local/`. They are excluded from Git and Docker build context. The image mounts its local ASCII portrait read-only rather than baking it into the image. `prepare-local-mcp.mjs` creates an anonymous ASCII placeholder only when no portrait exists. A portrait JSON object has `lines` (at most 36 printable ASCII rows, up to 72 columns each) and `colors` (one `#rrggbb` color per character).
+Custom photos, their converted character/color data, tokens, local MCP client test dependencies and QA screenshots stay under ignored `.local/`. They are excluded from Git and Docker build context. The image mounts its local ASCII portrait read-only rather than baking it into the image. `prepare-local-mcp.mjs` creates an anonymous ASCII placeholder only when no portrait exists. A portrait JSON object has `lines` (at most 36 printable ASCII rows, up to 72 columns each) and `colors` (one `#rrggbb` color per character).
 
 A small first-visit hint offers a QR link to `/connect`, dismisses automatically and never contains a token. The QR opens instructions; it does **not** connect ChatGPT mobile voice mode or make your home network publicly accessible. A localhost QR cannot be opened from another device. LAN access would require deliberately changing the loopback binding and allowed hosts; no public tunnel is part of this prototype.
 

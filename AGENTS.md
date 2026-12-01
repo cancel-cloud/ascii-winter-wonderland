@@ -22,7 +22,7 @@
 
 ## Local MCP prototype
 
-- This optional feature is being tested on `feature/local-mcp-controls`, using local Docker only. Do not push or deploy it to the homelab as a test.
+- MCP is opt-in. Test it using the separate local Docker preview. Do not push or deploy to the homelab as a substitute for local testing; publishing and production deployment require the user’s authorization.
 - Lukas explicitly permits revealing/copying the local MCP token in the single-user settings and connection page. Keep it out of Git, logs, URLs, QR codes and browser storage. This permission does not apply to the separate Portainer API credential.
 - Manual event buttons and PC shortcuts are documented in README.md; they use the same validated MCP tools as HTTP MCP clients.
 

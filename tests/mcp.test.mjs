@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { once } from 'node:events';
 import { request } from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const token = 'local-test-token-at-least-thirty-two-characters';
@@ -55,5 +56,16 @@ test('single-user token display is opt-in with MCP, uncached and origin restrict
  assert.equal((await fetch(s.url+'/api/control-token',{headers:{Origin:'https://evil.example'}})).status,403);
  assert.equal((await fetch(s.url+'/api/control-token',{method:'POST'})).status,405);
  assert.equal((await rpc(s,'tools/list',{}, {Authorization:'Bearer wrong'})).status,401);
+ }finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+});
+
+test('one-shot local agent client discovers and calls HTTP MCP without persistent registration',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'winter-agent-client-'));let s;
+ try{s=await start(dir);const tokenFile=join(dir,'agent-token');await writeFile(tokenFile,token,{mode:0o600});
+ const run=async(name,args={})=>{const result=await promisify(execFile)(process.execPath,['scripts/call-local-mcp.mjs',name,JSON.stringify(args)],{env:{...process.env,WINTER_MCP_URL:s.url+'/mcp',WINTER_MCP_TOKEN_FILE:tokenFile}});assert(!result.stdout.includes(token));return JSON.parse(result.stdout)};
+ const list=await run('list');assert.equal(list.tools.length,7);
+ const saved=await run('set_winter_settings',{christmasLightsPercent:30});assert.equal(saved.settings.christmasLightsPercent,30);
+ assert.equal((await run('get_winter_state')).settings.christmasLightsPercent,30);
+ await assert.rejects(run('set_winter_settings',{snowPercent:201}));assert.equal((await run('get_winter_state')).settings.snowPercent,100);
  }finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
 });
