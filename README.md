@@ -110,17 +110,11 @@ Open `http://127.0.0.1:4180/`; connection instructions are at `/connect`. The pr
 
 The MCP server lives inside the same container at `/mcp`. It uses bearer authentication and the JSON-response form of Streamable HTTP, negotiating MCP versions through `2025-11-25`. It supports initialization, ping, tool discovery and calls; it does not offer a long-lived SSE stream. Host and Origin checks apply when enabled. The Node runtime still uses only the standard library; the QR encoder is bundled at build time and requires no external service.
 
-For **Codex on this laptop**, the local stdio adapter forwards requests to the container and reads the private token file itself. This avoids putting secrets in process arguments or requiring the desktop app to inherit an environment variable:
-
-```sh
-codex mcp add winter-wonderland-local -- node /ABSOLUTE/PATH/TO/ascii-winter-wonderland/scripts/mcp-local-client.mjs
-```
-
-Reload/restart the MCP connection in Codex after registration if the current session does not discover it immediately. This registration is local to your Codex configuration. For direct HTTP clients, use `Authorization: Bearer <local token>` from `.local/mcp/token`; Codex also supports `--url http://127.0.0.1:4180/mcp --bearer-token-env-var WINTER_MCP_TOKEN` when that variable is available to the process launching it.
+This is an **HTTP MCP server only**. It does not install or persist a Codex connection. Connect your chosen HTTP MCP client explicitly to `http://127.0.0.1:4180/mcp` with `Authorization: Bearer <your token>` when wanted. The token can be revealed/copied on `/connect`. The previously added Codex registration and stdio adapter have been removed at Lukas’s request.
 
 ### Buttons, keyboard and token
 
-On an MCP-enabled installation, press **S** or **Enter** to open settings, then expand **Just for fun · local controls**. Buttons trigger an ice skater, Santa once/twice, the local portrait, your sky message, or clearing all temporary effects. Skating requires Mountain overlook; an unavailable action reports its reason. The buttons use the same validated MCP tools as Codex.
+On an MCP-enabled installation, press **S** or **Enter** to open settings, then expand **Just for fun · local controls**. Buttons trigger an ice skater, Santa once/twice, the local portrait, your sky message, or clearing all temporary effects. Skating requires Mountain overlook; an unavailable action reports its reason. The buttons use the same validated HTTP MCP tools as other clients.
 
 With the menu closed: **K** skates, **J** calls Santa once, **Shift+J** calls Santa twice, **P** flies the portrait, **B** flies the message currently entered in the menu (default HAPPY WINTER), **X** clears effects, **M** cycles moon modes and **H** toggles house lights. Shortcuts ignore text fields, modifier combinations and held-key repeats. Existing **S**, **F** and **Space** controls remain unchanged.
 
@@ -136,7 +130,7 @@ For this single-person local installation, **MCP connection → Show MCP token**
 | `sky_banner` | `text`: 1–48 printable ASCII characters; `durationSeconds` 10–60. |
 | `clear_winter_events` | Clears temporary effects without changing saved preferences. |
 
-Example settings: `{"christmasLightsPercent":200,"snowPercent":30,"timeOfDay":"21:30","moon":"dark","houseLightsPercent":0}`. Turning off house lighting removes window illumination, window pools and their lake reflections while preserving festive lights and outdoor lanterns. A dark moon retains a dim disk; `off` removes it. Unlit modes suppress its ice highlights. Preferences survive restarts and are reflected in the TV controls; connected MCP-enabled displays normally pick up changes within about a second.
+Example settings: `{"christmasLightsPercent":200,"snowPercent":30,"timeOfDay":"21:30","moon":"dark","houseLightsPercent":0}`. House lighting changes use independently delayed short fades, taking about four seconds across the village, rather than switching every window simultaneously. Turning off house lighting removes window illumination, window pools and their lake reflections while preserving festive lights and outdoor lanterns. A dark moon retains a dim disk; `off` removes it. Unlit modes suppress its ice highlights. Preferences survive restarts and are reflected in the TV controls; connected MCP-enabled displays normally pick up changes within about a second.
 
 Events are bounded to eight active entries, expire by wall clock, and are not saved. Restarting the container clears them. Motion pause freezes their movement but does not stop expiry. Skaters are restricted to the lake; other scenery simply does not draw them. No tool uploads files, fetches arbitrary URLs, runs commands or accepts arbitrary code.
 

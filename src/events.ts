@@ -1,5 +1,6 @@
+import { drawSleigh } from './sleigh';
 import type { WinterEvent } from './event-types';
-type Ink=(x:number,y:number,c:string,color:string,alpha?:number)=>void;
+type Ink=(x:number,y:number,c:string,color:string,alpha?:number,scale?:number)=>void;
 export class WinterEffects {
  private effects=new Map<string,{event:WinterEvent;age:number}>();
  private offset=0;
@@ -19,9 +20,7 @@ export class WinterEffects {
    if(e.startsAt>Date.now()+this.offset||e.expiresAt<=Date.now()+this.offset)continue;
    if(e.kind==='santa'){
     const p=(age%17)/14;if(p>1||age>=17*(e.passes??1))continue;
-    const art=[' \\Y/      \\Y/           _^_','  o__      o__          (o )',' /|  \\----/|  \\--------[___]',' / >      / >           \\___'];
-    const x=-32+p*(cols+34),y=rows*.08+Math.sin(age*.5)*.8;
-    art.forEach((s,j)=>{for(let k=0;k<s.length;k++)if(s[k]!==' ')sky(x+k,y+j,s[k],k>20?'#ff8b89':'#f6dfb4',.95)});
+    drawSleigh(cols,rows,p,age,sky);
    }else if(e.kind==='skater'&&scene==='overlook'){
     for(let i=0;i<(e.count??1);i++){
      const phase=age*.22+i*1.9,x=cols*(.64+Math.sin(phase)*.125),y=rows*(.77+Math.cos(phase*.83+i)*.043),beat=Math.floor(age*2+i)%2;
@@ -33,8 +32,8 @@ export class WinterEffects {
     const p=Math.min(1,age/e.durationSeconds),w=Math.max(...e.portrait.lines.map(s=>s.length)),x=-w+(cols+w)*p,y=rows*.02+Math.sin(age*.18)*.7;
     e.portrait.lines.forEach((line,j)=>{for(let k=0;k<line.length;k++)if(line[k]!==' ')sky(x+k,y+j,line[k],e.portrait!.colors[j][k],.95)});
    }else if(e.kind==='banner'){
-    const text=`<<< ${e.text} >>>`,x=-text.length+(cols+text.length)*Math.min(1,age/e.durationSeconds),y=rows*.12+Math.sin(age*.3);
-    for(let k=0;k<text.length;k++){sky(x+k,y,text[k],k%3?'#ffe08a':'#84e2cf',.95);if(k%2===0)sky(x+k,y+1,'~','#8cb7d8',.5);}
+    const text=`<<< ${e.text} >>>`,scale=1.4,w=text.length*scale,x=-w+(cols+w)*Math.min(1,age/e.durationSeconds),y=rows*.12+Math.sin(age*.3);
+    for(let k=0;k<text.length;k++){sky(x+k*scale,y,text[k],k%3?'#ffe08a':'#84e2cf',.95,scale);if(k%2===0)sky(x+k*scale,y+1.4,'~','#8cb7d8',.5);}
    }
   }
  }

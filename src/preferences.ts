@@ -63,7 +63,7 @@ export class Preferences {
     if (Object.keys(this.pending).length) { await this.flush(); return; }
     try {
       const doc = await this.request();
-      if (this.saving || Object.keys(this.pending).length) return;
+      if (this.saving || Object.keys(this.pending).length || this.booted && doc.revision < this.revision) return;
       if (!this.booted || doc.revision !== this.revision) { this.apply(normalizeSettings(doc.settings)); this.revision = doc.revision; }
       this.booted = true; this.status('saved');
     } catch { this.status('offline'); }

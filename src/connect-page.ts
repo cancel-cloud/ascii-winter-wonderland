@@ -7,8 +7,8 @@ async function load(){
  catch{host.textContent='The local settings service could not be reached.';return;}
  const endpoint=location.origin+'/mcp';const intro=document.createElement('p');intro.textContent='Streamable HTTP endpoint · bearer token required';
  const code=document.createElement('code');code.textContent=endpoint;
- const instructions=document.createElement('pre');instructions.textContent=`codex mcp add winter-wonderland-local \\\n  --url ${endpoint} \\\n  --bearer-token-env-var WINTER_MCP_TOKEN`;
- const detail=document.createElement('p');detail.textContent='Load WINTER_MCP_TOKEN from your private local token file in the environment that launches Codex. You can reveal and copy this installation’s token below. No public tunnel is needed.';
+ const instructions=document.createElement('pre');instructions.textContent='HTTP MCP endpoint\nTransport: Streamable HTTP (JSON responses)\nAuthorization: Bearer <your token>';
+ const detail=document.createElement('p');detail.textContent='This is a web MCP server. Nothing is installed or registered in Codex. Connect an HTTP MCP client explicitly when you want to use it, or use the event buttons and keyboard shortcuts in the display. Reveal and copy the token below.';
  const limitation=document.createElement('p');limitation.className='muted';limitation.textContent='This QR code only opens these instructions. ChatGPT mobile voice mode does not gain access to your private network by scanning it. With a localhost address, this page is reachable only from this computer; a phone needs an explicitly configured LAN address.';
  const qr=document.createElement('canvas');qr.setAttribute('aria-label','QR link to these local instructions');
  const access=document.createElement('section');access.className='token-access';

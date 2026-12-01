@@ -24,4 +24,6 @@
 
 - This optional feature is being tested on `feature/local-mcp-controls`, using local Docker only. Do not push or deploy it to the homelab as a test.
 - Lukas explicitly permits revealing/copying the local MCP token in the single-user settings and connection page. Keep it out of Git, logs, URLs, QR codes and browser storage. This permission does not apply to the separate Portainer API credential.
-- Manual event buttons and PC shortcuts are documented in README.md; they use the same validated MCP tools as Codex.
+- Manual event buttons and PC shortcuts are documented in README.md; they use the same validated MCP tools as HTTP MCP clients.
+
+- Web/HTTP MCP only: do not add persistent Codex registrations or stdio adapters. Lukas explicitly requested their removal. The connection page should show the HTTP endpoint and token controls only.

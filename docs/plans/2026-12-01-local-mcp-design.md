@@ -11,3 +11,7 @@ Protect MCP with an explicit token, origin/host checks and no permissive CORS. K
 The supplied photo is converted locally to colored ASCII character data. The portrait file remains under ignored .local/ and is mounted read-only into the local test container. It is not embedded in source or sent to external services.
 
 Test protocol behavior with an official MCP client, persistent settings across restart/replacement, token/origin rejection, bounded events and invalid input. Inspect actual browser rendering at 720p, 1080p and 4K. Use local Docker with an isolated settings volume. Leave the working local preview running for review.
+
+## User clarification after the prototype
+
+Lukas requested web/HTTP MCP only. The persistent Codex entry and local stdio adapter were removed. The connection UI now presents the HTTP endpoint and token controls; do not install client registrations automatically.

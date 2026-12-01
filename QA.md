@@ -2,6 +2,18 @@
 
 Local checks on 30 November 2026 used automated headed Chrome. Browser key events approximate a TV remote; physical remote behavior and a physical-TV endurance run remain unverified.
 
+## HTTP-only MCP and animation refinements (1 December 2026)
+
+Removed the persistent `winter-wonderland-local` Codex registration, its stdio adapter and launch script at Lukas's request. The connection UI and README now describe an HTTP MCP endpoint only. Registration absence was checked with the Codex CLI; no homelab changes were made.
+
+Rebuilt Santa with two left-facing side-profile reindeer, antlers, animated legs, harnesses, red nose, seated Santa, sleigh and runners. Both manual and automatic visits now use the same right-to-left drawing, with the reindeer leading. Raised the path above the moon. A live 720p trace placed the lead nose at x=977.97 and Santa at x=1105.97; the nose moved left to x=868.47 one second later. Inspected 720p and 1080p screenshots.
+
+Banner glyphs and spacing are 1.4 times the landscape character size, retaining individually colored ASCII rendering. The live browser reported an 8.78431px banner font against the 6.27451px landscape font.
+
+House lighting now uses per-house delayed smooth fades of up to about 4.3 seconds, applied consistently to windows, their pools and lake reflections. Removed baked-in warm window pixels so fading can reach fully unlit frames without a sudden switch. A mid-transition browser sample contained simultaneously bright, fading and unlit houses; all reached zero, then a later on-transition reached one. A settings transition also completed with the scene paused. A unit test verifies that reversal preserves current per-house brightness without a flash. Startup controls wait for loaded preferences, and older polling responses cannot override newer revisions.
+
+All eleven integration/animation tests pass. Builds and browser checks used local Docker only. The HTTP endpoint, token reveal and manual controls remain available; no persistent client configuration is installed.
+
 ## Manual local controls and token display (1 December 2026)
 
 Added the MCP-enabled settings section Just for fun with event buttons and keyboard shortcuts K/J/Shift+J/P/B/X/M/H. Headed Chrome confirmed the buttons schedule a skater, two Santa crossings, portrait and custom banner; keyboard controls schedule all five variants, clear effects, cycle the moon twice in quick succession and toggle house lights. Typing in the sky-message field did not trigger a portrait. The same validated MCP tools back both interfaces.
