@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile, mkdir, open, rename, unlink } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { createWinterMcp } from './mcp.js';
 import { defaults, normalizeSettings, validatePatch, schemaVersion, type SettingsDocument } from './src/settings.js';
 
 const root = resolve(process.env.STATIC_DIR || 'dist');
@@ -47,12 +48,24 @@ async function body(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) { size += chunk.length; if (size > 16_384) throw new HttpError(413, 'Settings request is too large.'); chunks.push(chunk); }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new HttpError(400, 'Invalid JSON.'); }
 }
+async function updateSettings(patch: Partial<import('./src/settings.js').Settings>) {
+ patch = validatePatch(patch);
+ let result: SettingsDocument;
+ const write = writes.then(async () => { const next = { schemaVersion, revision: document.revision + 1, initialized: true, settings: { ...document.settings, ...patch } }; await persist(next); document = next; result = next; });
+ writes = write.catch(() => {}); await write; return result!;
+}
+const mcp = await createWinterMcp({ read: () => document, update: updateSettings });
 const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'");
   try {
     const url = new URL(req.url || '/', 'http://localhost');
+    if(mcp.enabled && !mcp.allowBrowserRequest(req)) throw new HttpError(403, 'Host or origin not allowed.');
+    if (url.pathname === '/mcp') { await mcp.handle(req, res); return; }
+    if (url.pathname === '/api/control-info' && req.method === 'GET') { json(res, 200, mcp.info()); return; }
+    if (url.pathname === '/api/events') { if (!mcp.enabled) throw new HttpError(404, 'Not found.'); if (req.method !== 'GET') throw new HttpError(405, 'Use GET.'); json(res, 200, mcp.events()); return; }
+    if (url.pathname === '/connect' && !mcp.enabled) throw new HttpError(404, 'Not found.');
     if (url.pathname === '/health') { json(res, 200, { status: 'ok' }); return; }
     if (url.pathname === '/api/settings') {
       if (req.method === 'GET') { json(res, 200, document); return; }
@@ -73,7 +86,7 @@ const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, 
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed.');
     const pathname = decodeURIComponent(url.pathname);
-    const path = resolve(root, '.' + (pathname === '/' || pathname === '/settings' ? '/index.html' : pathname));
+    const path = resolve(root, '.' + (pathname === '/' || pathname === '/settings' ? '/index.html' : pathname === '/connect' ? '/connect.html' : pathname));
     if (!path.startsWith(root + sep)) throw new HttpError(404, 'Not found.');
     let bytes: Buffer;
     try { bytes = await readFile(path); } catch { throw new HttpError(404, 'Not found.'); }

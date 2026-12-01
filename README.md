@@ -95,6 +95,53 @@ To migrate an existing web-editor stack, retain its named settings volume and po
 
 The container runs as the unprivileged `node` user with a read-only root filesystem, dropped Linux capabilities, bounded logs, a health check and a writable data volume. No cloud services are required.
 
+## Optional local MCP prototype
+
+This feature is opt-in. The regular Compose/Portainer configuration does **not** enable MCP. The prototype was tested on a local Docker host, not on the homelab. Do not push this feature branch to `main` as a way to test: that branch can automatically deploy production.
+
+Prepare private local files, then start the isolated preview:
+
+```sh
+node scripts/prepare-local-mcp.mjs
+docker compose -p winter-mcp-local -f compose.mcp.local.yaml up -d --build
+```
+
+Open `http://127.0.0.1:4180/`; connection instructions are at `/connect`. The preview binds to loopback and uses **winter-wonderland-mcp-local-settings**, a separate Docker volume. It never uses the production settings volume. Docker may need time to start on the first command. Existing local tokens and portraits are preserved by the preparation script.
+
+The MCP server lives inside the same container at `/mcp`. It uses bearer authentication and the JSON-response form of Streamable HTTP, negotiating MCP versions through `2025-11-25`. It supports initialization, ping, tool discovery and calls; it does not offer a long-lived SSE stream. Host and Origin checks apply when enabled. The Node runtime still uses only the standard library; the QR encoder is bundled at build time and requires no external service.
+
+For **Codex on this laptop**, the local stdio adapter forwards requests to the container and reads the private token file itself. This avoids putting secrets in process arguments or requiring the desktop app to inherit an environment variable:
+
+```sh
+codex mcp add winter-wonderland-local -- node /ABSOLUTE/PATH/TO/ascii-winter-wonderland/scripts/mcp-local-client.mjs
+```
+
+Reload/restart the MCP connection in Codex after registration if the current session does not discover it immediately. This registration is local to your Codex configuration. For direct HTTP clients, use `Authorization: Bearer <local token>` from `.local/mcp/token`; Codex also supports `--url http://127.0.0.1:4180/mcp --bearer-token-env-var WINTER_MCP_TOKEN` when that variable is available to the process launching it.
+
+| Tool | Arguments / behavior |
+| --- | --- |
+| `get_winter_state` | Current preferences in percentages, active events and portrait availability. |
+| `set_winter_settings` | Any supplied `snowPercent` 0–200, `brightnessPercent` 15–120, `christmasLightsPercent` 0–200, `animationPercent` 0–100, `houseLightsPercent` 0–100, `moon` = `lit`/`dark`/`off`, `scene`, or `timeOfDay` = `local`, `HH:MM`, or numeric hour 0–24. Saves only supplied values. |
+| `skate_on_lake` | `count` 1–4, `durationSeconds` 10–120. Requires `overlook`; does not switch scenery automatically. |
+| `santa_flyby` | `passes` 1 or 2. Bypasses the rare automatic visit schedule. |
+| `fly_ascii_portrait` | `durationSeconds` 10–60; uses the locally mounted ASCII asset. |
+| `sky_banner` | `text`: 1–48 printable ASCII characters; `durationSeconds` 10–60. |
+| `clear_winter_events` | Clears temporary effects without changing saved preferences. |
+
+Example settings: `{"christmasLightsPercent":200,"snowPercent":30,"timeOfDay":"21:30","moon":"dark","houseLightsPercent":0}`. Turning off house lighting removes window illumination, window pools and their lake reflections while preserving festive lights and outdoor lanterns. A dark moon retains a dim disk; `off` removes it. Unlit modes suppress its ice highlights. Preferences survive restarts and are reflected in the TV controls; connected MCP-enabled displays normally pick up changes within about a second.
+
+Events are bounded to eight active entries, expire by wall clock, and are not saved. Restarting the container clears them. Motion pause freezes their movement but does not stop expiry. Skaters are restricted to the lake; other scenery simply does not draw them. No tool uploads files, fetches arbitrary URLs, runs commands or accepts arbitrary code.
+
+The supplied personal photo, its converted character/color data, tokens, local MCP client test dependencies and QA screenshots stay under ignored `.local/`. They are excluded from Git and Docker build context. The image mounts its local ASCII portrait read-only rather than baking it into the image. `prepare-local-mcp.mjs` creates an anonymous ASCII placeholder only when no portrait exists. A portrait JSON object has `lines` (at most 36 printable ASCII rows, up to 72 columns each) and `colors` (one `#rrggbb` color per character).
+
+A small first-visit hint offers a QR link to `/connect`, dismisses automatically and never contains a token. The QR opens instructions; it does **not** connect ChatGPT mobile voice mode or make your home network publicly accessible. A localhost QR cannot be opened from another device. LAN access would require deliberately changing the loopback binding and allowed hosts; no public tunnel is part of this prototype.
+
+To stop the preview while preserving its test settings:
+
+```sh
+docker compose -p winter-mcp-local -f compose.mcp.local.yaml down
+```
+
 ## Local development
 
 Node.js 22.12+ is recommended.

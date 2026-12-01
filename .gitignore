@@ -8,3 +8,4 @@ dist/
 dist-server/
 .data/
 .local/
+.playwright-cli/

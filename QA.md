@@ -2,6 +2,20 @@
 
 Local checks on 30 November 2026 used automated headed Chrome. Browser key events approximate a TV remote; physical remote behavior and a physical-TV endurance run remain unverified.
 
+## Local MCP prototype (1.3, 1 December 2026)
+
+Implemented and tested on the Mac's OrbStack Docker context, using a loopback-only preview and the separate `winter-wonderland-mcp-local-settings` volume. No homelab request or deployment was used for this prototype. The work remains on a local feature branch.
+
+All eight integration tests pass: four existing persistence/migration tests plus four MCP tests covering opt-in behavior, bearer authentication, Host/Origin checks, initialization/discovery/notifications, percentage conversion, invalid-input atomicity, concurrent updates, settings restart persistence, scene-aware skating, bounded event queues, clearing and restart removal. Array-valued enums and invalid time strings are rejected.
+
+The official MCP SDK client successfully initialized/discovered all seven tools and called the HTTP endpoint. The same client also verified the stdio-to-HTTP adapter registered for local Codex. The local adapter keeps the private token out of command arguments and browser content. A live Docker container replacement retained the complete MCP settings document, including revision 5, custom time, light settings and moon mode. The MCP-disabled container returned `enabled: false`, showed no connection hint and retained the normal hidden UI.
+
+Inspected 720p, 1080p and 4K screenshots containing lake skaters, Santa and the local colored ASCII portrait. The supplied photo and generated character/color asset are excluded from Git and build context; the asset is a read-only mount. No raster portrait is rendered by the browser. The QR encoder is bundled; its QR contains only the local instruction-page URL, not a credential. Checked the first-visit hint, hidden connection page and custom time in settings. The connection-page favicon 404 found during inspection was fixed.
+
+A live pause test left the skater/banner ages unchanged during pause and removed both at expiry while still paused. MCP events are wall-clock bounded and not durable. Frozen moon-region mean luminance samples were 42.89 (lit), 14.92 (dark) and 14.81 (off), with house windows/pools/reflections disabled independently of festive lights. The final 4K sample with three event types measured approximately 30.00 fps and no page errors; this is development-machine evidence, not a physical-TV guarantee.
+
+Local screenshots and protocol/container receipts remain in `.local/mcp/qa/`. ChatGPT mobile/private-network connectivity and physical QR scanning are not claimed. A loopback QR only opens on the same computer. Codex may need its MCP connection reloaded before the newly registered tools appear in an already-open session.
+
 ## CI-gated automatic deployment
 
 The GitHub workflow promotes `main` to `deploy` only after the existing application, Docker smoke and persistent-volume replacement tests succeed. Promotion does not run for pull requests. The promotion job alone has repository write permission. Workflow concurrency cancels superseded runs; promotion is a fast-forward push.

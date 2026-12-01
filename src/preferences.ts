@@ -57,6 +57,7 @@ export class Preferences {
     Object.assign(this.pending, patch); this.status('saving');
     clearTimeout(this.timer); this.timer = setTimeout(() => { void this.flush(); }, 300);
   }
+  async refresh() { await this.poll(); }
   private async poll() {
     if (this.saving) return;
     if (Object.keys(this.pending).length) { await this.flush(); return; }

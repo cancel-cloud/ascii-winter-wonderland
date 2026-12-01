@@ -2,6 +2,8 @@ import './style.css';
 import { normalizeSettings, type Settings } from './settings';
 import { Preferences, localPreferences } from './preferences';
 import { controls } from './controls';
+import { WinterEffects } from './events';
+const effects = new WinterEffects();
 
 type Fir = {x:number;y:number;h:number;featured?:boolean};
 type RGB = [number, number, number];
@@ -126,7 +128,7 @@ function cabin(x:number,y:number,w:number,h:number,pitch=.28){
  const winH=Math.max(2,Math.round(h*.35));
  for(const wx of [x+Math.round(w*.18),x+Math.round(w*.68)]){
  for(let yy=y-h+2;yy<y-h+2+winH;yy++){
- text(wx,yy,'[]', '#e5af68'); windows.push([wx,yy],[wx+1,yy]);
+ text(wx,yy,'[]', blend(pal.shade,[229,175,104],settings.houseLights)); windows.push([wx,yy],[wx+1,yy]);
  }
  }
  text(x+Math.round(w*.44),y-2,'| |',dark); text(x+Math.round(w*.44),y-1,'|.|',dark);
@@ -327,7 +329,7 @@ function paintOverlook(){
  for(let r=0;r<6;r++){
    const w=Math.round(r*half/6);for(let dx=-w;dx<=w;dx++)put(tx+dx,ty-th-6+r,dx<0?'/':'\\',rgb(pal.snow));
  }
- text(tx-1,ty-th+3,'/\\','#f7cf8d');text(tx-1,ty-th+4,'|+|','#f7cf8d');
+ text(tx-1,ty-th+3,'/\\',blend(pal.shade,[247,207,141],settings.houseLights));text(tx-1,ty-th+4,'|+|',blend(pal.shade,[247,207,141],settings.houseLights));
  text(tx-1,ty-th-8,'-+-',rgb(pal.snow));put(tx,ty-th-7,'|',rgb(pal.snow));
  decorations.push({x:tx,y:ty-th-8,c:'+',color:'#ffe1a0',fixed:true});
  // Five separate open-front kiosks, with clear paths and no crossing light strings.
@@ -485,10 +487,11 @@ function overlay(t:number){
  }
  // The full moon reflects sunlight over its entire visible face, with a warm limb and craters.
  const mx=X(.802),my=Y(.14),rad=Y(.047),rx=rad*ch/cw;
- if(night>.04){
+ if(night>.04&&settings.moon!=='off'){
    const craters=[[-.32,.18,.25],[.34,-.23,.18],[.12,.48,.16],[-.16,-.42,.12]];
    for(let yy=-Math.ceil(rad*1.5);yy<=Math.ceil(rad*1.5);yy++)for(let xx=-Math.ceil(rx*1.5);xx<=Math.ceil(rx*1.5);xx++){
      const nx=xx/rx,ny=yy/rad,d=nx*nx+ny*ny;
+     if(settings.moon==='dark'){if(d<=1)skyGlyph(mx+xx,my+yy,d>.88?'.':':',blend(pal.sky,pal.far,d>.88?.40:.12),night);continue;}
      if(d>1){if(d<2.15&&hash(xx,yy)>.58)skyGlyph(mx+xx,my+yy,'.','#c9d7e4',night*(1-d/2.15)*.22);continue;}
      const z=Math.sqrt(1-d),sunlight=Math.max(.25,z*.84-nx*.18-ny*.22);
      let crater=0;for(const [cx,cy,r]of craters){const distance=Math.hypot(nx-cx,ny-cy)/r;if(distance<1)crater=Math.max(crater,(1-distance)*.30);}
@@ -509,7 +512,7 @@ function overlay(t:number){
  }
  // Amber windows breathe independently; small light pools are also type.
  for(const [i,c] of cabins.entries()){
- const warm=1-pal.day*.72; const f=.82+.10*Math.sin(t*1.2+i*7)+.04*Math.sin(t*3.1+i);
+ const warm=(1-pal.day*.72)*settings.houseLights; const f=.82+.10*Math.sin(t*1.2+i*7)+.04*Math.sin(t*3.1+i);
  for(const [x,y] of c.windows)glyph(x,y,c.market?'*':'#',blend([183,131,74],[255,228,171],f),warm);
  const amount=settings.christmasLights;
  if(amount>0){for(let k=2;k<c.w;k+=(settings.scene==='overlook'||c.market?5:3)){if(hash(k,i+91)>amount)continue;const tone=hash(k,i+81),color=tone>.86?'#75c9ff':tone>.68?'#ff5478':tone>.50?'#54e2a0':'#ffc34a';festiveLight(c.x+k,c.y-c.h+.5,'o',color,t,1000+i*97+k,(.6+.4*amount)*(1-pal.day*.48),true,settings.scene==='overlook'||!!c.market);}}
@@ -525,9 +528,9 @@ function overlay(t:number){
    // Broken amber reflections beneath shoreline windows and moonlight across dark ice.
    for(const [i,c]of cabins.entries())for(let k=0;k<12;k++){
      const x=c.x+c.w*.5+Math.sin(k*.8+i)*1.5,y=c.y+2+k*1.45;
-     if(lakeMetric(x/cols,y/rows)<.96)glyph(x,y,k%3?'_':':','#e7bd81',(1-k/12)*.32*(1-pal.day*.8));
+     if(lakeMetric(x/cols,y/rows)<.96)glyph(x,y,k%3?'_':':','#e7bd81',(1-k/12)*.32*(1-pal.day*.8)*settings.houseLights);
    }
-   for(let k=0;k<75;k++){
+   for(let k=0;k<75&&settings.moon==='lit';k++){
      const x=X(.79)+(hash(k,311)-.5)*X(.06),y=Y(.70)+hash(k,312)*Y(.17);
      if(lakeMetric(x/cols,y/rows)<.96)glyph(x,y,k%4?'_':'-','#d6e2e9',night*(.10+hash(k,313)*.20));
    }
@@ -555,6 +558,7 @@ function overlay(t:number){
  const deer=t%310;if(deer>95&&deer<136){const p=(deer-95)/41,x=X(settings.scene==='overlook'?.12+p*.08:.24+p*.13),y=Y(settings.scene==='overlook'?.94:.794);glyph(x,y-1,'Y',rgb(pal.shade),.85);for(const [j,s] of [' /) ', '(oo)', Math.floor(t*2)%2?' /\\ ':' || '].entries())for(let k=0;k<s.length;k++)if(s[k]!==' ')glyph(x+k,y+j,s[k],blend(pal.rock,pal.snow,.3));}
  // A very occasional, quiet seasonal silhouette.
  const sleigh=t%1800;if(settings.seasonal&&sleigh>950&&sleigh<985&&night>.5){const x=X(-.15+(sleigh-950)/35*1.35),y=Y(.085)+Math.sin(t*.12);const art=['  \\o/       \\o/        _','  (>)---.---(>)--------[__]','  / \\       / \\        \\___'];art.forEach((s,j)=>{for(let k=0;k<s.length;k++)if(s[k]!==' ')skyGlyph(x+k,y+j,s[k],blend(pal.snow,pal.far,.2),.75);});}
+ effects.draw(cols,rows,settings.scene,glyph,skyGlyph,(x,y)=>lakeMetric(x,y)<.90);
  ctx.globalAlpha=1;
 }
 function pickMoon(x:number,y:number){return ['@','O','o',':'][Math.floor(hash(x,y)*4)];}
@@ -568,7 +572,7 @@ function resize(){
  lightAtlas.clear();canvas.style.width=`${cssW}px`;canvas.style.height=`${cssH}px`;cols=settings.density;rows=Math.round(cols*9/16*.60);cw=width/cols;ch=height/rows;font=cw/0.60;
  ctx.font=`bold ${font}px "Courier New",monospace`;ctx.textBaseline='middle';ctx.textAlign='center';dirty=true;
 }
-function tick(now:number){requestAnimationFrame(tick);if(document.hidden){last=now;return;}const dt=Math.min(.1,(now-(last||now))/1000);last=now;if(!paused)sim+=dt*settings.motion;
+function tick(now:number){requestAnimationFrame(tick);if(document.hidden){last=now;return;}const dt=Math.min(.1,(now-(last||now))/1000);last=now;if(!paused)sim+=dt*settings.motion;if(effects.advance(paused?0:dt*settings.motion))forceDraw=true;
  const minute=settings.clock==='local'?String(Math.floor(Date.now()/60000)):settings.clock;if(minute!==paletteMinute){paletteMinute=minute;dirty=true;}
  if((paused||settings.motion===0)&&!dirty&&!forceDraw)return;
  if(now-lastDraw<1000/30&&!dirty&&!forceDraw)return;lastDraw=now-(now-lastDraw)%(1000/30);
@@ -582,13 +586,14 @@ function applySettings(next: Settings) {
  const old = settings; settings = normalizeSettings(next); forceDraw = true;
  if(old.motion!==settings.motion&&settings.motion>0)paused=false;
  if(old.density !== settings.density) resize();
- if(old.scene !== settings.scene || old.clock !== settings.clock || old.seed !== settings.seed) dirty = true;
+ if(old.scene !== settings.scene || old.clock !== settings.clock || old.seed !== settings.seed || old.houseLights !== settings.houseLights) dirty = true;
  panel.sync();
 }
 const preferences = new Preferences(settings, applySettings, state => panel.status(state));
 const panel = controls(() => paused?{...settings,motion:0}:settings, patch => { if('motion' in patch){paused=false;forceDraw=true;}preferences.set(patch); }, () => { paused = !paused; forceDraw = true; panel.sync(); }, () => paused);
 addEventListener('resize',resize);
 resize();requestAnimationFrame(tick);
+void effects.start(()=>{forceDraw=true;},()=>{void preferences.refresh();});
 void preferences.start().then(() => { if(location.pathname === '/settings' || new URLSearchParams(location.search).has('settings')) panel.open(); });
 // Explicit deterministic preview controls for visual QA; never visible in normal operation.
-if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{waterAt:(x:number,y:number)=>settings.scene==='overlook'&&lakeMetric(x,y)<1,setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,lightCache:lightAtlas.size,decorations:decorations.length,featuredLights:decorations.filter(b=>b.featured).length,paused,buildings:cabins.map(({x,y,w,h,roof,market})=>({x,y,w,h,roof,market:!!market})),trees:firs.map(f=>({...f})),settings:{...settings}})}});
+if(new URLSearchParams(location.search).has('preview'))Object.assign(window,{winterPreview:{waterAt:(x:number,y:number)=>settings.scene==='overlook'&&lakeMetric(x,y)<1,setHour:(h:number)=>{settings.clock=String(Math.min(24,Math.max(0,h)));dirty=true;},setTime:(t:number)=>{sim=t;dirty=true;},stats:()=>({cols,rows,width,height,cabins:cabins.length,hour:hour(),sim,lightCache:lightAtlas.size,decorations:decorations.length,events:effects.stats(),featuredLights:decorations.filter(b=>b.featured).length,paused,buildings:cabins.map(({x,y,w,h,roof,market})=>({x,y,w,h,roof,market:!!market})),trees:firs.map(f=>({...f})),settings:{...settings}})}});

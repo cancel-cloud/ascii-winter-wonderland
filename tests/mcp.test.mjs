@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { request } from 'node:http';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const token = 'local-test-token-at-least-thirty-two-characters';
+async function start(dir, enabled = true) {
+ const p=spawn(process.execPath,['dist-server/server.js'],{env:{...process.env,PORT:'0',DATA_DIR:dir,WINTER_MCP_ENABLED:String(enabled),WINTER_MCP_TOKEN:token},stdio:['ignore','pipe','pipe']});
+ let errors='';p.stderr.on('data',d=>errors+=d);
+ const port=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{p.kill();reject(Error(errors||'startup timeout'))},5000);p.stdout.on('data',d=>{const m=/listening on (\d+)/.exec(String(d));if(m){clearTimeout(timer);resolve(+m[1])}});p.once('exit',()=>{clearTimeout(timer);reject(Error(errors))})});
+ return {url:`http://127.0.0.1:${port}`,async stop(){const done=once(p,'exit');p.kill();await done}};
+}
+async function rpc(s,method,params={},headers={}) {
+ const res=await fetch(s.url+'/mcp',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',Accept:'application/json, text/event-stream',...headers},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+ return {status:res.status,data:await res.json()};
+}
+const call=(s,name,args={})=>rpc(s,'tools/call',{name,arguments:args});
+test('MCP is opt-in; disabled endpoint and event transport are unavailable',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'winter-mcp-off-'));let s;
+ try{s=await start(dir,false);assert.equal((await rpc(s,'tools/list')).status,404);assert.equal((await fetch(s.url+'/api/events')).status,404);assert.equal((await fetch(s.url+'/api/control-info')).status,200);assert.equal((await (await fetch(s.url+'/api/control-info')).json()).enabled,false)}finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+});
+test('MCP authenticates, validates origins/hosts, initializes and discovers tools without disclosing token',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'winter-mcp-auth-'));let s;
+ try{s=await start(dir);assert.equal((await rpc(s,'tools/list',{}, {Authorization:'Bearer wrong'})).status,401);assert.equal((await rpc(s,'tools/list',{}, {Origin:'https://evil.example'})).status,403);const badHost=await new Promise((resolve,reject)=>{const req=request(s.url+'/mcp',{method:'POST',headers:{Host:'evil.example',Authorization:`Bearer ${token}`}},res=>{res.resume();resolve(res.statusCode)});req.on('error',reject);req.end();});assert.equal(badHost,403);
+ const init=await rpc(s,'initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'test',version:'1'}});assert.equal(init.data.result.protocolVersion,'2025-11-25');
+ const tools=await rpc(s,'tools/list');assert(tools.data.result.tools.some(t=>t.name==='skate_on_lake'));assert(!JSON.stringify(tools).includes(token));assert.equal((await fetch(s.url+'/mcp',{headers:{Authorization:`Bearer ${token}`}})).status,405);
+ const note=await fetch(s.url+'/mcp',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})});assert.equal(note.status,202);
+ }finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+});
+test('MCP percentages persist, merge with concurrent settings writes and survive restart; invalid calls are atomic',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'winter-mcp-save-'));let s;
+ try{s=await start(dir);const changed=await call(s,'set_winter_settings',{snowPercent:150,brightnessPercent:65,christmasLightsPercent:200,houseLightsPercent:0,moon:'dark',timeOfDay:'21:30',scene:'overlook'});assert(!changed.data.result.isError);
+ const doc=await (await fetch(s.url+'/api/settings')).json();assert.equal(doc.settings.snow,1.5);assert.equal(doc.settings.houseLights,0);assert.equal(doc.settings.moon,'dark');assert.equal(doc.settings.clock,'21.5');
+ for(const a of [{snowPercent:201},{moon:'banana'},{moon:['lit']},{scene:['overlook']},{timeOfDay:'25:00'},{snowPercent:30,brightnessPercent:-1},{secret:true}]){assert.equal((await call(s,'set_winter_settings',a)).data.result.isError,true)}
+ assert.deepEqual(await (await fetch(s.url+'/api/settings')).json(),doc);
+ await Promise.all([call(s,'set_winter_settings',{snowPercent:30}),call(s,'set_winter_settings',{christmasLightsPercent:100})]);await s.stop();s=await start(dir);const after=await (await fetch(s.url+'/api/settings')).json();assert.equal(after.settings.snow,.3);assert.equal(after.settings.christmasLights,1);assert.equal(after.settings.houseLights,0);assert.equal(after.settings.moon,'dark');
+ }finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+});
+test('events are bounded, scene-aware, cancellable, temporary and independent from saved preferences',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'winter-mcp-events-'));let s;
+ try{s=await start(dir);assert.equal((await call(s,'skate_on_lake')).data.result.isError,true);await call(s,'set_winter_settings',{scene:'overlook'});const doc=await (await fetch(s.url+'/api/settings')).json();
+ assert((await call(s,'skate_on_lake',{durationSeconds:30,count:2})).data.result.structuredContent.event.id);assert.equal((await call(s,'santa_flyby',{passes:3})).data.result.isError,true);assert.equal((await call(s,'sky_banner',{text:'hello\nworld'})).data.result.isError,true);
+ await call(s,'santa_flyby',{passes:2});await call(s,'sky_banner',{text:'WINTER 2026/27'});const events=await (await fetch(s.url+'/api/events')).json();assert.equal(events.events.length,3);assert(events.events.every(e=>e.expiresAt>e.startsAt));assert.deepEqual(await (await fetch(s.url+'/api/settings')).json(),doc);
+ for(let i=0;i<30;i++)await call(s,'sky_banner',{text:'bounded'});assert((await (await fetch(s.url+'/api/events')).json()).events.length<=8);
+ await call(s,'clear_winter_events');assert.equal((await (await fetch(s.url+'/api/events')).json()).events.length,0);await call(s,'santa_flyby');await s.stop();s=await start(dir);assert.equal((await (await fetch(s.url+'/api/events')).json()).events.length,0);
+ }finally{await s?.stop();await rm(dir,{recursive:true,force:true})}
+});

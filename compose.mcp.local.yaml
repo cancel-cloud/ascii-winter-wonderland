@@ -1,0 +1,30 @@
+# Local-only prototype: does not modify the homelab stack.
+services:
+  winter-local:
+    build: .
+    image: winter-wonderland:mcp-local
+    ports:
+      - "127.0.0.1:4180:8080"
+    environment:
+      WINTER_MCP_ENABLED: "true"
+      WINTER_MCP_TOKEN_FILE: /run/secrets/winter_mcp_token
+      WINTER_PORTRAIT_FILE: /opt/winter-local/portrait.json
+      WINTER_SCENE: overlook
+    secrets:
+      - winter_mcp_token
+    volumes:
+      - winter-mcp-local-settings:/data
+      - ./.local/mcp/portrait.json:/opt/winter-local/portrait.json:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    cpus: 1.0
+secrets:
+  winter_mcp_token:
+    file: ./.local/mcp/token
+volumes:
+  winter-mcp-local-settings:
+    name: winter-wonderland-mcp-local-settings
