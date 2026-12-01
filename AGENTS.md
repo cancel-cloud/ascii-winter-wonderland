@@ -1,0 +1,21 @@
+# Project instructions
+
+## Test locally before deployment
+
+- Develop and test with Docker on this Mac. Do not use the homelab as a development or test environment.
+- Docker is either already running or starts on the first Docker command. Try the command and allow startup time before concluding the daemon is unavailable.
+- Run application tests with `npm test`, then build and smoke-test the production container locally when application or deployment behavior changes.
+- Use a separate local test volume for settings. Never attach tests to the production settings volume or modify production settings for QA.
+- Validate changes locally before pushing to `main`: successful CI advances `deploy`, which Portainer polls every minute and automatically rebuilds/redeploys on the homelab. A push to `main` can therefore cause a production deployment.
+- Use the homelab only for deliberate production deployments and bounded post-deployment checks, after local verification. Do not iterate or experiment there.
+
+## Portainer connection details
+
+- Read `.local/portainer/AGENTS.md` for this installation's private connection details and credential location, when present.
+- `.local/` is local-only and excluded from Git and Docker build contexts. Never publish its contents or include credentials in logs, screenshots, commits or documentation.
+- Preserve the production port mapping and the named settings volume during upgrades. Deployment source is the CI-approved `deploy` branch using `compose.gitops.yaml`.
+
+## Project context
+
+- ASCII Winter Wonderland was built and completed on 30 November 2026 for winter 2026/2027.
+- Keep code, tests, technical documentation and QA artifacts in this repository. Personal OS holds the project overview and enabled repository bridge.

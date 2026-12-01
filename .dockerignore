@@ -7,4 +7,5 @@ previews
 .env.*
 dist-server
 .data
+.local
 tests
