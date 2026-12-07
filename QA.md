@@ -193,3 +193,11 @@ Supersedes the initial 45-second nightly / three-minute grand timing above.
 - The first actual-glyph safety regression caught a shoreline inlet missed by the agent's corner-only checks. Agent expanded fitting to a buffered grid covering the complete moving figure; actual marks now pass all routes, densities and durations. No partial-person clipping is used.
 - `npm test`: 30 passed, zero failed. Production Docker rebuilt locally. Browser verified 25-person in-scene preview, 21 selector entries (mixed + 20), count slider maximum 25, and ~60 requestAnimationFrame callbacks/sec over a two-second check while playing (the app's landscape renderer remains capped at 30 fps; this is not a TV performance guarantee).
 - Evidence: `.local/work/collapse-solid-{0,1.2,2.5,4.4}.png`, `full-lake-25-skater-scene.png`, `full-lake-tests.log`, `.local/work/people-styles/final.png`, `.local/work/skaters/crowd-25.png`. Preview servers 4186 and 4187 left available for user review. No push or homelab deployment.
+
+## 2026-12-07 — Manual MCP controls over LAN HTTP
+
+- Reproduced `crypto.randomUUID is not a function` in the shared manual-controls transport with a regression test that provides a browser crypto object without randomUUID. The test failed before the fix.
+- JSON-RPC requests now use distinct numeric correlation IDs, avoiding a secure-context-only browser API. Authentication remains unchanged. Concurrent portrait and Santa calls are covered by the regression.
+- `npm test`: 31 passed, zero failed. Production Docker image built locally and ran healthy using a separate disposable settings volume.
+- Headed browser on this Mac's plain LAN HTTP address confirmed `isSecureContext === false` and `typeof crypto.randomUUID === 'undefined'`. Clicking Flying portrait showed success and published one portrait event through the actual container's MCP endpoint.
+- No homelab mutations, push or deployment performed for this check. Local evidence: `.local/work/http-controls-tests.log` and `.local/work/http-controls-docker.log`.

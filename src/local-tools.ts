@@ -1,3 +1,5 @@
+// JSON-RPC IDs only correlate requests; a counter also works on plain LAN HTTP.
+let nextRequestId=0;
 export async function readLocalToken(): Promise<string> {
  const response=await fetch('/api/control-token',{cache:'no-store',signal:AbortSignal.timeout(4000)});
  if(!response.ok)throw Error('Local controls are unavailable.');
@@ -5,7 +7,7 @@ export async function readLocalToken(): Promise<string> {
 }
 export async function callLocalTool(name:string,args:Record<string,unknown>={}) {
  const token=await readLocalToken();
- const response=await fetch('/mcp',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:crypto.randomUUID(),method:'tools/call',params:{name,arguments:args}}),signal:AbortSignal.timeout(5000)});
+ const response=await fetch('/mcp',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:++nextRequestId,method:'tools/call',params:{name,arguments:args}}),signal:AbortSignal.timeout(5000)});
  if(!response.ok)throw Error('Could not reach the local winter controls.');
  const result=await response.json();
  if(result.error||result.result?.isError)throw Error(result.error?.message||result.result.content[0]?.text||'The event could not be started.');
